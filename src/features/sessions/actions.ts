@@ -90,3 +90,86 @@ export async function setAttendance(input: z.infer<typeof statusSchema>): Promis
   invalidatePublic("attendance");
   return {};
 }
+
+// ---------- Admin: delete a whole day for a department --------------------
+
+const dayRefSchema = z.object({
+  department_id: z.string().uuid("Choose a department"),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Choose a date"),
+});
+
+export interface DaySession {
+  id: string;
+  course: string;
+  status: string;
+  marked: number;
+}
+
+/** Sessions held for a department on one date (admin only). Throws when not an admin. */
+async function sessionsForDay(input: { department_id: string; date: string }) {
+  const viewer = await assertStaff();
+  if (viewer.profile.role !== "admin") throw new Error("Only an administrator can do this.");
+  const p = dayRefSchema.safeParse(input);
+  if (!p.success) return { viewer, error: p.error.issues[0]?.message, sessions: [] as DaySession[] };
+
+  const { supabase } = viewer;
+  const { data: classes, error: cErr } = await supabase.from("classes").select("id").eq("department_id", p.data.department_id);
+  if (cErr) return { viewer, error: cErr.message, sessions: [] };
+  const classIds = (classes ?? []).map((c) => c.id as string);
+  if (!classIds.length) return { viewer, sessions: [] };
+
+  const { data: offerings, error: oErr } = await supabase.from("course_offerings").select("id").in("class_id", classIds);
+  if (oErr) return { viewer, error: oErr.message, sessions: [] };
+  const offeringIds = (offerings ?? []).map((o) => o.id as string);
+  if (!offeringIds.length) return { viewer, sessions: [] };
+
+  const { data: rows, error: sErr } = await supabase
+    .from("sessions")
+    .select("id, status, offering:course_offerings(subject:subjects(code), class:classes(section, department:departments(code))), attendance(count)")
+    .eq("session_date", p.data.date)
+    .in("offering_id", offeringIds);
+  if (sErr) return { viewer, error: sErr.message, sessions: [] };
+
+  type Row = {
+    id: string;
+    status: string;
+    offering: { subject: { code: string }; class: { section: string | null; department: { code: string } } };
+    attendance: { count: number }[];
+  };
+  const sessions: DaySession[] = ((rows ?? []) as unknown as Row[]).map((s) => ({
+    id: s.id,
+    course: `${s.offering.subject.code} · ${s.offering.class.department.code}${s.offering.class.section ? `-${s.offering.class.section}` : ""}`,
+    status: s.status,
+    marked: s.attendance[0]?.count ?? 0,
+  }));
+  return { viewer, sessions };
+}
+
+/** Preview of what deleteDayAttendance would remove. */
+export async function previewDayAttendance(input: { department_id: string; date: string }): Promise<{ error?: string; sessions?: DaySession[] }> {
+  try {
+    const { error, sessions } = await sessionsForDay(input);
+    return error ? { error } : { sessions };
+  } catch (e) {
+    return { error: (e as Error).message };
+  }
+}
+
+/** Permanently deletes every class held for a department on a date, with all its attendance (admin only). */
+export async function deleteDayAttendance(input: { department_id: string; date: string }): Promise<{ error?: string; deleted?: number }> {
+  try {
+    const { viewer, error, sessions } = await sessionsForDay(input);
+    if (error) return { error };
+    if (!sessions.length) return { deleted: 0 };
+    const { error: dErr, count } = await viewer.supabase
+      .from("sessions")
+      .delete({ count: "exact" })
+      .in("id", sessions.map((s) => s.id));
+    if (dErr) return { error: dErr.message };
+    revalidatePath("/dashboard", "layout");
+    invalidatePublic();
+    return { deleted: count ?? sessions.length };
+  } catch (e) {
+    return { error: (e as Error).message };
+  }
+}
