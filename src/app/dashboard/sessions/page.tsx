@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { CalendarCheckIcon, ChevronRightIcon, RadioIcon } from "lucide-react";
-import { requireStaff } from "@/lib/auth";
+import { isOwner, requireStaff } from "@/lib/auth";
 import { getOfferings } from "@/lib/queries";
 import { getSessions } from "@/lib/sessions";
 import { fmtDay, fmtTime, shortClassName, todayPK } from "@/lib/format";
@@ -16,7 +16,7 @@ import { cn } from "@/lib/utils";
 export const metadata: Metadata = { title: "Attendance" };
 
 export default async function SessionsPage({ searchParams }: { searchParams: Promise<{ course?: string }> }) {
-  const { supabase, profile } = await requireStaff();
+  const { supabase } = await requireStaff();
   const sp = await searchParams;
   const offerings = await getOfferings(supabase, { activeOnly: true });
 
@@ -37,15 +37,15 @@ export default async function SessionsPage({ searchParams }: { searchParams: Pro
   const sessions = await getSessions(supabase, { offeringId: sp.course || undefined, limit: 100 });
   const label = new Map(offerings.map((o) => [o.id, `${o.subject.code} · ${shortClassName(o.class)}`]));
   const open = sessions.filter((s) => s.status === "open");
-  const isAdmin = profile.role === "admin";
-  const { data: departments } = isAdmin ? await supabase.from("departments").select("id, code, name").order("name") : { data: null };
+  const owner = await isOwner();
+  const { data: departments } = owner ? await supabase.from("departments").select("id, code, name").order("name") : { data: null };
 
   return (
     <>
       <PageHeader
         title="Attendance"
         description="Start a class and scan ID cards — or review and correct past classes."
-        actions={isAdmin && departments?.length ? <DeleteDayDialog departments={departments} today={todayPK()} /> : undefined}
+        actions={owner && departments?.length ? <DeleteDayDialog departments={departments} today={todayPK()} /> : undefined}
       />
 
       {open.length > 0 && (

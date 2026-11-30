@@ -3,7 +3,7 @@ import { invalidatePublic } from "@/lib/public";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { assertStaff } from "@/lib/auth";
+import { assertStaff, isOwner } from "@/lib/auth";
 import { todayPK } from "@/lib/format";
 
 const startSchema = z.object({
@@ -61,6 +61,7 @@ export async function cancelSession(sessionId: string): Promise<{ error?: string
 
 export async function deleteSession(sessionId: string): Promise<{ error?: string }> {
   const { supabase } = await assertStaff();
+  if (!(await isOwner())) return { error: "Only the system owner can delete attendance." };
   const { error } = await supabase.from("sessions").delete().eq("id", sessionId);
   if (error) return { error: error.message };
   revalidatePath("/dashboard", "layout");
@@ -105,10 +106,10 @@ export interface DaySession {
   marked: number;
 }
 
-/** Sessions held for a department on one date (admin only). Throws when not an admin. */
+/** Sessions held for a department on one date (owner only). Throws for anyone else. */
 async function sessionsForDay(input: { department_id: string; date: string }) {
   const viewer = await assertStaff();
-  if (viewer.profile.role !== "admin") throw new Error("Only an administrator can do this.");
+  if (!(await isOwner())) throw new Error("Only the system owner can delete attendance.");
   const p = dayRefSchema.safeParse(input);
   if (!p.success) return { viewer, error: p.error.issues[0]?.message, sessions: [] as DaySession[] };
 
@@ -155,7 +156,7 @@ export async function previewDayAttendance(input: { department_id: string; date:
   }
 }
 
-/** Permanently deletes every class held for a department on a date, with all its attendance (admin only). */
+/** Permanently deletes every class held for a department on a date, with all its attendance (owner only). */
 export async function deleteDayAttendance(input: { department_id: string; date: string }): Promise<{ error?: string; deleted?: number }> {
   try {
     const { viewer, error, sessions } = await sessionsForDay(input);

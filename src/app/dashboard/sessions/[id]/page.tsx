@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeftIcon } from "lucide-react";
-import { requireStaff } from "@/lib/auth";
+import { isOwner, requireStaff } from "@/lib/auth";
 import { getRoster } from "@/lib/roster";
 import { className, fmtDate, fmtTime } from "@/lib/format";
 import { OFFERING_SELECT, type Offering, type Session } from "@/lib/types";
@@ -46,7 +46,7 @@ export default async function SessionPage({ params }: { params: Promise<{ id: st
             {session.topic ? ` · ${session.topic}` : ""}
           </p>
         </div>
-        <SessionActions sessionId={id} status={session.status} unmarked={unmarked} />
+        <SessionActions sessionId={id} status={session.status} unmarked={unmarked} canDelete={await isOwner()} />
       </div>
 
       <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4">

@@ -20,7 +20,7 @@ import { LinkButton } from "@/components/common/link-button";
 import { cancelSession, closeSession, deleteSession, reopenSession } from "@/features/sessions/actions";
 import type { SessionStatus } from "@/lib/types";
 
-export function SessionActions({ sessionId, status, unmarked }: { sessionId: string; status: SessionStatus; unmarked: number }) {
+export function SessionActions({ sessionId, status, unmarked, canDelete = false }: { sessionId: string; status: SessionStatus; unmarked: number; canDelete?: boolean }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const run = (fn: () => Promise<{ error?: string; absent?: number }>, ok: (r: { absent?: number }) => string) =>
@@ -75,15 +75,19 @@ export function SessionActions({ sessionId, status, unmarked }: { sessionId: str
               <BanIcon /> Mark as cancelled
             </DropdownMenuItem>
           )}
-          <DropdownMenuSeparator />
-          <DropdownMenuItem
-            variant="destructive"
-            onClick={() => {
-              if (confirm("Delete this class and all its attendance records? This cannot be undone.")) run(() => deleteSession(sessionId), () => "Deleted.");
-            }}
-          >
-            <Trash2Icon /> Delete
-          </DropdownMenuItem>
+          {canDelete && (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                variant="destructive"
+                onClick={() => {
+                  if (confirm("Delete this class and all its attendance records? This cannot be undone.")) run(() => deleteSession(sessionId), () => "Deleted.");
+                }}
+              >
+                <Trash2Icon /> Delete
+              </DropdownMenuItem>
+            </>
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
     </div>

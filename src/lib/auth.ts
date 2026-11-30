@@ -1,7 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
+import { createAdminClient, createClient } from "@/lib/supabase/server";
 import type { Profile } from "@/lib/types";
 
 /** `sub` (user id) from a JWT without a network call. */
@@ -58,3 +58,21 @@ export async function assertStaff() {
   if (!viewer || viewer.profile.role === "student") throw new Error("Not allowed");
   return viewer;
 }
+
+/**
+ * The owner is the first administrator — the account created on /setup.
+ * Only the owner may permanently delete attendance (a single class or a
+ * whole day); other admins (e.g. management) cannot.
+ */
+export const isOwner = cache(async () => {
+  const viewer = await getViewer();
+  if (!viewer || viewer.profile.role !== "admin") return false;
+  const { data } = await createAdminClient()
+    .from("profiles")
+    .select("id")
+    .eq("role", "admin")
+    .order("created_at", { ascending: true })
+    .limit(1)
+    .maybeSingle();
+  return data?.id === viewer.userId;
+});

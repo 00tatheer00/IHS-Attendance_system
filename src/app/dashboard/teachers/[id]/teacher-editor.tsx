@@ -1,13 +1,12 @@
 "use client";
-import { useActionState, useState, useTransition } from "react";
+import { useActionState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2Icon, SaveIcon, ShieldCheckIcon, ShieldOffIcon } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { NativeSelect } from "@/components/common/native-select";
-import { assignCourseTeacher, setTeacherRole, updateTeacherProfile } from "@/features/teachers/actions";
+import { setTeacherRole, updateTeacherProfile } from "@/features/teachers/actions";
 import { TeacherActions } from "../teacher-dialogs";
 
 export function TeacherProfileForm({ teacherId, fullName, email }: { teacherId: string; fullName: string; email: string }) {
@@ -86,38 +85,5 @@ export function TeacherAccountCard({
         {isSelf && <p className="text-sm text-muted-foreground">This is your own account.</p>}
       </div>
     </div>
-  );
-}
-
-export function AddCourseSelect({ teacherId, name, courses }: { teacherId: string; name: string; courses: { id: string; label: string }[] }) {
-  const router = useRouter();
-  const [pending, start] = useTransition();
-  const [value, setValue] = useState("");
-  return (
-    <NativeSelect
-      aria-label="Give a course"
-      className="w-full sm:w-80"
-      value={value}
-      disabled={pending}
-      onChange={(e) => {
-        const id = e.target.value;
-        if (!id) return;
-        setValue(id);
-        start(async () => {
-          const r = await assignCourseTeacher(id, teacherId);
-          setValue("");
-          if (r.error) return void toast.error(r.error);
-          toast.success(`Course given to ${name}`);
-          router.refresh();
-        });
-      }}
-    >
-      <option value="">{pending ? "Assigning…" : "+ Give a course…"}</option>
-      {courses.map((c) => (
-        <option key={c.id} value={c.id}>
-          {c.label}
-        </option>
-      ))}
-    </NativeSelect>
   );
 }
