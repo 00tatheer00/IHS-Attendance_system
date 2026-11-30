@@ -170,3 +170,108 @@ export async function allowResubmit(studentId: string): Promise<{ error?: string
   revalidatePath("/dashboard/student-data");
   return {};
 }
+
+// ---------- Staff: correct a student's details ----------------------------
+
+const editSchema = z.object({
+  roll_no: z.string().transform((v, ctx) => {
+    const r = normalizeRoll(v);
+    if (!r) {
+      ctx.addIssue({ code: "custom", message: "Enter the complete roll number, e.g. CAR-F26-01" });
+      return z.NEVER;
+    }
+    return r;
+  }),
+  full_name: z.string().trim().min(2, "Enter the full name").max(80),
+  father_name: z.string().trim().max(80),
+  gender: z.enum(["male", "female", ""]),
+  cnic: z.string().transform((v, ctx) => {
+    const d = v.replace(/\D/g, "");
+    if (!d) return "";
+    if (d.length !== 13) {
+      ctx.addIssue({ code: "custom", message: "CNIC / B-Form must have 13 digits" });
+      return z.NEVER;
+    }
+    return `${d.slice(0, 5)}-${d.slice(5, 12)}-${d.slice(12)}`;
+  }),
+  phone: z.string().transform((v, ctx) => {
+    let d = v.replace(/\D/g, "");
+    if (!d) return "";
+    if (d.startsWith("92") && d.length === 12) d = `0${d.slice(2)}`;
+    if (!/^03\d{9}$/.test(d)) {
+      ctx.addIssue({ code: "custom", message: "Mobile number should look like 0300-1234567" });
+      return z.NEVER;
+    }
+    return `${d.slice(0, 4)}-${d.slice(4)}`;
+  }),
+  email: z.union([z.literal(""), z.string().trim().toLowerCase().email("Enter a valid email").max(120)]),
+});
+
+export type EditInfoState = { error?: string; field?: string; ok?: string } | undefined;
+
+/**
+ * Staff fix what a student typed. Changing the roll number moves the student
+ * to that roll's department / batch / section. Teachers can only edit (and
+ * move students into) their own classes — enforced by the database.
+ */
+export async function updateStudentDetails(studentId: string, _: EditInfoState, fd: FormData): Promise<EditInfoState> {
+  const { supabase, profile } = await assertStaff();
+  const parsed = editSchema.safeParse(Object.fromEntries(fd));
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+    return { error: issue?.message, field: issue?.path[0]?.toString() };
+  }
+  const v = parsed.data;
+
+  const { data: current, error: cErr } = await supabase.from("students").select("roll_no, class_id").eq("id", studentId).maybeSingle();
+  if (cErr) return { error: cErr.message };
+  if (!current) return { error: "Student not found." };
+
+  let classId = current.class_id as string;
+  let moved = "";
+  if (v.roll_no !== current.roll_no) {
+    const [code, intake] = v.roll_no.split("-") as [string, string, string];
+    const [{ data: dept }, { data: batch }] = await Promise.all([
+      supabase.from("departments").select("id, name, has_sections").eq("code", code).maybeSingle(),
+      supabase.from("batches").select("id, name").eq("intake_code", intake).maybeSingle(),
+    ]);
+    if (!dept) return { error: `“${code}” is not a department code.`, field: "roll_no" };
+    if (!batch) return { error: `Batch “${intake}” was not found.`, field: "roll_no" };
+    const section = dept.has_sections ? sectionForRoll(v.roll_no) : null;
+    const placement = await ensureClasses(supabase, batch.id, [{ departmentId: dept.id, section }]);
+    const target = placement.classIdOf(dept.id, section);
+    if (placement.error || !target) return { error: placement.error ?? "Could not find the class for this roll number." };
+    if (profile.role === "admin") await mirrorCourses(supabase, batch.id, [dept.id]);
+    if (target !== classId) moved = ` Moved to ${dept.name}${section ? ` Section ${section}` : ""}.`;
+    classId = target;
+  }
+
+  const { data: saved, error } = await supabase
+    .from("students")
+    .update({
+      roll_no: v.roll_no,
+      class_id: classId,
+      full_name: v.full_name.replace(/\s+/g, " "),
+      father_name: v.father_name.replace(/\s+/g, " ") || null,
+      gender: v.gender || null,
+      cnic: v.cnic || null,
+      phone: v.phone || null,
+      email: v.email || null,
+    })
+    .eq("id", studentId)
+    .select("id");
+  if (error) {
+    if (error.code === "23505") {
+      return /email/i.test(error.message)
+        ? { error: "Another student already uses this email.", field: "email" }
+        : { error: `${v.roll_no} already belongs to another student.`, field: "roll_no" };
+    }
+    if (error.code === "23514") return { error: "Please check the CNIC and email format." };
+    if (error.code === "42501") return { error: "You can only edit students in your own classes." };
+    return { error: error.message };
+  }
+  if (!saved?.length) return { error: "You can only edit students in your own classes." };
+
+  revalidatePath("/dashboard", "layout");
+  return { ok: `Saved.${moved}` };
+}

@@ -12,6 +12,7 @@ import { EmptyState } from "@/components/common/empty-state";
 import { ShareLink } from "@/components/common/share-link";
 import { ExcelLink } from "@/components/common/excel-link";
 import { AllowResubmitButton, CopyListButton } from "./student-data-actions";
+import { EditStudentDialog } from "./edit-student-dialog";
 
 export const metadata: Metadata = { title: "Student data" };
 
@@ -20,6 +21,7 @@ interface Row {
   roll_no: string;
   full_name: string;
   father_name: string | null;
+  gender: string | null;
   email: string | null;
   phone: string | null;
   cnic: string | null;
@@ -43,7 +45,7 @@ export default async function StudentDataPage({ searchParams }: { searchParams: 
     rows = await fetchAll<Row>((a, b) =>
       supabase
         .from("students")
-        .select("id, roll_no, full_name, father_name, email, phone, cnic, info_submitted_at, class_id")
+        .select("id, roll_no, full_name, father_name, gender, email, phone, cnic, info_submitted_at, class_id")
         .eq("status", "active")
         .order("roll_no")
         .range(a, b),
@@ -190,7 +192,49 @@ export default async function StudentDataPage({ searchParams }: { searchParams: 
       </div>
 
       {visible.length ? (
-        <div className="surface overflow-x-auto rounded-2xl">
+        <>
+        {/* Phones: one card per student */}
+        <ul className="space-y-2 md:hidden">
+          {visible.map((r) => {
+            const c = classById.get(r.class_id)!;
+            return (
+              <li key={r.id} className="surface rounded-2xl p-3.5">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="font-mono text-xs font-semibold text-muted-foreground">{r.roll_no}</div>
+                    <Link href={`/dashboard/students/${r.id}`} className="block truncate font-semibold">
+                      {r.full_name}
+                    </Link>
+                    <div className="truncate text-xs text-muted-foreground">
+                      {r.father_name ? `s/o ${r.father_name} · ` : ""}
+                      {shortClassName(c)}
+                    </div>
+                  </div>
+                  {r.info_submitted_at ? (
+                    <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-success/12 px-2 py-0.5 text-xs font-semibold text-success">
+                      <CheckCircle2Icon className="size-3" /> Submitted
+                    </span>
+                  ) : (
+                    <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-700">
+                      <ClockIcon className="size-3" /> Pending
+                    </span>
+                  )}
+                </div>
+                {(r.email || r.phone) && (
+                  <div className="mt-2 space-y-0.5 text-xs">
+                    {r.email && <div className="truncate">{r.email}</div>}
+                    {r.phone && <div className="font-mono text-muted-foreground">{r.phone}</div>}
+                  </div>
+                )}
+                <div className="mt-2 flex justify-end gap-1 border-t pt-2">
+                  <EditStudentDialog student={r} />
+                  {r.info_submitted_at && <AllowResubmitButton studentId={r.id} name={r.full_name} />}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+        <div className="surface hidden overflow-x-auto rounded-2xl md:block">
           <table className="w-full min-w-[720px] text-sm">
             <thead className="border-b text-left text-xs text-muted-foreground">
               <tr>
@@ -230,13 +274,17 @@ export default async function StudentDataPage({ searchParams }: { searchParams: 
                         </span>
                       )}
                     </td>
-                    <td className="px-3 py-2.5 text-right">{r.info_submitted_at && <AllowResubmitButton studentId={r.id} name={r.full_name} />}</td>
+                    <td className="px-3 py-2.5 text-right whitespace-nowrap">
+                      <EditStudentDialog student={r} />
+                      {r.info_submitted_at && <AllowResubmitButton studentId={r.id} name={r.full_name} />}
+                    </td>
                   </tr>
                 );
               })}
             </tbody>
           </table>
         </div>
+        </>
       ) : (
         <EmptyState
           icon={<ClipboardListIcon />}
