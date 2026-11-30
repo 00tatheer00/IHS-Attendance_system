@@ -13,6 +13,7 @@ import { DepartmentCards } from "@/components/common/department-cards";
 import { StudentTable } from "./student-table";
 import { PortalAccountsButton } from "./portal-accounts-button";
 import { DeleteClassButton } from "./delete-class-button";
+import { ExcelLink } from "@/components/common/excel-link";
 import { AddStudentDialog } from "./add-student-dialog";
 
 export const metadata: Metadata = { title: "Students" };
@@ -107,6 +108,7 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
           <>
             {addStudent}
             <PortalAccountsButton eligible={noAccount.filter((s) => s.cnic).map((s) => s.id)} missingCnic={noAccount.filter((s) => !s.cnic).length} />
+            <ExcelLink dept={selected?.department.code} section={selected?.section} label="Excel" />
             {selected && (
               <LinkButton href={`/dashboard/id-cards?class=${selected.id}`} variant="outline">
                 ID cards

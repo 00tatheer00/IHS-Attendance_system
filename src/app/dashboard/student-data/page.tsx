@@ -10,6 +10,7 @@ import { PageHeader } from "@/components/common/page-header";
 import { StatCard } from "@/components/common/stat-card";
 import { EmptyState } from "@/components/common/empty-state";
 import { ShareLink } from "@/components/common/share-link";
+import { ExcelLink } from "@/components/common/excel-link";
 import { AllowResubmitButton, CopyListButton } from "./student-data-actions";
 
 export const metadata: Metadata = { title: "Student data" };
@@ -77,6 +78,8 @@ export default async function StudentDataPage({ searchParams }: { searchParams: 
   }
   const deptList = [...depts.values()].sort((a, b) => a.name.localeCompare(b.name));
   const dept = sp.dept && depts.has(sp.dept) ? sp.dept : null;
+  const sectionsOf = (code: string) =>
+    [...new Set(classes.filter((c) => c.department.code === code && c.section).map((c) => c.section!))].sort();
 
   const inDept = dept ? rows.filter((r) => classById.get(r.class_id)!.department.code === dept) : rows;
   const done = inDept.filter((r) => r.info_submitted_at).length;
@@ -105,6 +108,7 @@ export default async function StudentDataPage({ searchParams }: { searchParams: 
           <>
             {pending > 0 && <CopyListButton text={pendingList} label="Copy pending list" />}
             {emailList && <CopyListButton text={emailList} label="Copy emails" />}
+            <ExcelLink label="Excel — all students" />
           </>
         }
       />
@@ -125,10 +129,10 @@ export default async function StudentDataPage({ searchParams }: { searchParams: 
             const p = d.total ? Math.round((100 * d.done) / d.total) : 0;
             const active = dept === d.code;
             return (
+              <div key={d.code} className="relative">
               <Link
-                key={d.code}
                 href={href({ dept: active ? null : d.code })}
-                className={cn("surface lift rounded-2xl p-3 transition-shadow", active && "ring-2 ring-primary")}
+                className={cn("surface lift block rounded-2xl p-3 pr-12 transition-shadow", active && "ring-2 ring-primary")}
               >
                 <div className="flex items-center justify-between gap-2 text-sm">
                   <span className="flex min-w-0 items-center gap-2 font-medium">
@@ -143,8 +147,19 @@ export default async function StudentDataPage({ searchParams }: { searchParams: 
                   <div className={cn("h-full rounded-full", p === 100 ? "bg-success" : "bg-primary")} style={{ width: `${p}%` }} />
                 </div>
               </Link>
+              <ExcelLink dept={d.code} size="icon-sm" variant="ghost" label={`Excel — ${d.name}`} className="absolute top-1/2 right-2 -translate-y-1/2" />
+              </div>
             );
           })}
+        </div>
+      )}
+
+      {dept && (
+        <div className="surface mb-4 flex flex-wrap items-center gap-2 rounded-2xl p-3">
+          <span className="mr-1 text-sm font-medium">{depts.get(dept)!.name}:</span>
+          <ExcelLink dept={dept} size="sm" label={sectionsOf(dept).length > 1 ? "Excel — whole department" : "Download Excel"} />
+          {sectionsOf(dept).length > 1 &&
+            sectionsOf(dept).map((s) => <ExcelLink key={s} dept={dept} section={s} size="sm" label={`Section ${s}`} />)}
         </div>
       )}
 
