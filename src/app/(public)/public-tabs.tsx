@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ClipboardPenIcon, LayoutGridIcon, LogInIcon, SearchIcon } from "lucide-react";
+import { ClipboardCheckIcon, ClipboardPenIcon, LayoutGridIcon, LogInIcon, SearchIcon } from "lucide-react";
 import { PUBLIC_PORTAL } from "@/config/institute";
 import { NavPending } from "@/components/layout/nav-pending";
 import { cn } from "@/lib/utils";
@@ -14,6 +14,7 @@ const TABS = PUBLIC_PORTAL.enabled
     ]
   : [
       { href: "/", label: "Student form", icon: ClipboardPenIcon, match: (p: string) => p === "/" },
+      { href: "/status", label: "Check status", icon: ClipboardCheckIcon, match: (p: string) => p.startsWith("/status") },
       { href: "/login", label: "Teacher", icon: LogInIcon, match: (p: string) => p.startsWith("/login") },
     ];
 
@@ -43,7 +44,7 @@ export function PublicTabs({ variant }: { variant: "top" | "bottom" }) {
 
   return (
     <nav className="glass fixed inset-x-0 bottom-0 z-30 border-t border-border/60 pb-safe md:hidden">
-      <div className={cn("mx-auto grid max-w-md px-2 pt-1.5", TABS.length === 3 ? "grid-cols-3" : "grid-cols-2")}>
+      <div className={cn("mx-auto grid max-w-md px-2 pt-1.5", "grid-cols-3")}>
         {TABS.map(({ href, label, icon: Icon, match }) => {
           const active = match(pathname);
           return (

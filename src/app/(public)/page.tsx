@@ -4,7 +4,7 @@ import { SearchIcon, SparklesIcon } from "lucide-react";
 import { getPublicDepartmentCards } from "@/lib/public";
 import { DepartmentCards } from "@/components/common/department-cards";
 import { InstallPrompt } from "@/components/pwa/install-prompt";
-import { ClipboardPenIcon } from "lucide-react";
+import { ClipboardCheckIcon, ClipboardPenIcon } from "lucide-react";
 import { PUBLIC_PORTAL } from "@/config/institute";
 import { createAdminClient } from "@/lib/supabase/server";
 import { StudentInfoForm } from "./student-info-form";
@@ -75,6 +75,12 @@ async function StudentFormPage() {
           </span>
           <h1 className="mt-3 text-2xl leading-tight font-bold tracking-tight sm:text-3xl">Student information form</h1>
           <p className="mt-1 text-sm text-indigo-100/80">Fill in your details once. Your department is picked from your roll number.</p>
+          <Link
+            href="/status"
+            className="pressable mt-4 inline-flex h-9 items-center gap-1.5 rounded-full bg-white px-3.5 text-sm font-semibold text-indigo-950 shadow-sm hover:bg-white/90"
+          >
+            <ClipboardCheckIcon className="size-4" /> Check if your data is received
+          </Link>
         </div>
       </section>
       <StudentInfoForm departments={departments ?? []} batches={batches ?? []} />

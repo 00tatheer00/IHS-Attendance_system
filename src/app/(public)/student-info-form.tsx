@@ -1,5 +1,6 @@
 "use client";
 import { useActionState, useMemo, useState } from "react";
+import Link from "next/link";
 import { CheckCircle2Icon, Loader2Icon, SendIcon, TriangleAlertIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -64,6 +65,9 @@ export function StudentInfoForm({ departments, batches }: Props) {
           <dd className="font-medium">{ok.batch}</dd>
         </dl>
         <p className="mt-6 text-xs text-muted-foreground">Your attendance reports will be sent to your email. If anything is wrong, tell your teacher.</p>
+        <Link href="/status" className="mt-4 text-sm font-medium text-primary hover:underline">
+          See your class list →
+        </Link>
       </div>
     );
   }
