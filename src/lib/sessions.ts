@@ -1,5 +1,4 @@
 import "server-only";
-import { hiddenDepartmentCodes } from "@/lib/auth";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Session } from "@/lib/types";
 
@@ -25,14 +24,6 @@ export async function getSessions(
   if (opts.from) q = q.gte("session_date", opts.from);
   if (opts.to) q = q.lte("session_date", opts.to);
   if (opts.status) q = q.in("status", opts.status);
-  const hidden = await hiddenDepartmentCodes();
-  if (hidden.size) {
-    const { data: depts } = await supabase.from("departments").select("id").in("code", [...hidden]);
-    const { data: cls } = await supabase.from("classes").select("id").in("department_id", (depts ?? []).map((d) => d.id as string));
-    const { data: off } = await supabase.from("course_offerings").select("id").in("class_id", (cls ?? []).map((c) => c.id as string));
-    const ids = (off ?? []).map((o) => o.id as string);
-    if (ids.length) q = q.not("offering_id", "in", `(${ids.join(",")})`);
-  }
   const { data: sessions } = await q;
   if (!sessions?.length) return [];
   const { data: sums } = await supabase

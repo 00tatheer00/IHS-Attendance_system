@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeftIcon } from "lucide-react";
-import { hiddenDepartmentCodes, requireStaff } from "@/lib/auth";
+import { requireStaff } from "@/lib/auth";
 import { STUDENT_SELECT, toCardStudents } from "@/lib/students";
 import { getStudentAttendance } from "@/lib/student-attendance";
 import { className, pct } from "@/lib/format";
@@ -23,7 +23,6 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
   const { data } = await supabase.from("students").select(STUDENT_SELECT).eq("id", id).maybeSingle();
   if (!data) notFound();
   const student = data as unknown as StudentWithClass;
-  if ((await hiddenDepartmentCodes()).has(student.class.department.code)) notFound();
 
   const [[card], att] = await Promise.all([toCardStudents(supabase, [student]), getStudentAttendance(supabase, id)]);
   const codes = new Map(att.courses.map((c) => [c.offering_id, c.subject_code]));

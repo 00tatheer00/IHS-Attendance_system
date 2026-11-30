@@ -3,7 +3,6 @@ import { cache } from "react";
 import { redirect } from "next/navigation";
 import { createAdminClient, createClient } from "@/lib/supabase/server";
 import type { Profile } from "@/lib/types";
-import { OWNER_HIDDEN_DEPARTMENTS } from "@/config/institute";
 
 /** `sub` (user id) from a JWT without a network call. */
 function jwtSubject(token: string): string | null {
@@ -77,6 +76,3 @@ export const isOwner = cache(async () => {
     .maybeSingle();
   return data?.id === viewer.userId;
 });
-
-/** Department codes hidden from the current viewer's dashboard (see OWNER_HIDDEN_DEPARTMENTS). */
-export const hiddenDepartmentCodes = cache(async (): Promise<Set<string>> => ((await isOwner()) ? new Set(OWNER_HIDDEN_DEPARTMENTS) : new Set()));

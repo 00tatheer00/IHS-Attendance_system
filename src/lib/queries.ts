@@ -1,7 +1,6 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { CLASS_SELECT, OFFERING_SELECT, type ClassRow, type Offering } from "@/lib/types";
-import { hiddenDepartmentCodes } from "@/lib/auth";
 
 /**
  * Fetches every row of a query, 1000 at a time (Supabase caps a single
@@ -18,8 +17,8 @@ export async function fetchAll<T>(build: (from: number, to: number) => PromiseLi
 }
 
 export async function getClasses(supabase: SupabaseClient) {
-  const [{ data }, hidden] = await Promise.all([supabase.from("classes").select(CLASS_SELECT), hiddenDepartmentCodes()]);
-  const rows = ((data ?? []) as unknown as ClassRow[]).filter((c) => !hidden.has(c.department.code));
+  const { data } = await supabase.from("classes").select(CLASS_SELECT);
+  const rows = (data ?? []) as unknown as ClassRow[];
   return rows.sort(
     (a, b) =>
       Number(a.department.is_locked) - Number(b.department.is_locked) ||
@@ -47,11 +46,11 @@ export async function getClassSizes(supabase: SupabaseClient) {
 }
 
 /** Offerings the viewer can manage (RLS: admin sees all, teachers see their own). */
-export async function getOfferings(supabase: SupabaseClient, opts: { activeOnly?: boolean; includeHidden?: boolean } = {}) {
+export async function getOfferings(supabase: SupabaseClient, opts: { activeOnly?: boolean } = {}) {
   let q = supabase.from("course_offerings").select(OFFERING_SELECT).order("created_at");
   if (opts.activeOnly) q = q.eq("is_active", true);
-  const [{ data }, hidden] = await Promise.all([q, opts.includeHidden ? new Set<string>() : hiddenDepartmentCodes()]);
-  const rows = ((data ?? []) as unknown as Offering[]).filter((o) => !hidden.has(o.class.department.code));
+  const { data } = await q;
+  const rows = (data ?? []) as unknown as Offering[];
   return rows.sort(
     (a, b) =>
       a.subject.code.localeCompare(b.subject.code) ||
@@ -81,12 +80,7 @@ export async function signPhotos(supabase: SupabaseClient, paths: (string | null
 
 /** Department ids a teacher works in (via their courses). null = admin (all departments). */
 export async function getMyDepartmentIds(supabase: SupabaseClient, isAdmin: boolean): Promise<Set<string> | null> {
-  if (isAdmin) {
-    const hidden = await hiddenDepartmentCodes();
-    if (!hidden.size) return null;
-    const { data } = await supabase.from("departments").select("id, code");
-    return new Set((data ?? []).filter((d) => !hidden.has(d.code as string)).map((d) => d.id as string));
-  }
+  if (isAdmin) return null;
   const { data } = await supabase.from("course_offerings").select("class:classes(department_id)");
   return new Set(((data ?? []) as unknown as { class: { department_id: string } | null }[]).map((o) => o.class?.department_id).filter((d): d is string => !!d));
 }

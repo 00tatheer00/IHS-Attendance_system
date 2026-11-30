@@ -19,7 +19,7 @@ export default async function TeachersPage() {
   const [{ data: teachers }, { data: profiles }, offerings] = await Promise.all([
     supabase.from("teachers").select("id, full_name, email, user_id").order("full_name"),
     supabase.from("profiles").select("id, role"),
-    getOfferings(supabase, { includeHidden: true }),
+    getOfferings(supabase),
   ]);
   const roleOf = new Map((profiles ?? []).map((p) => [p.id as string, p.role as string]));
 
