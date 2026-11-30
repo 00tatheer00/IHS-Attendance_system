@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { AlertTriangleIcon, BookOpenIcon, CalendarCheckIcon, ChevronRightIcon, UploadIcon, UsersIcon } from "lucide-react";
 import { requireStaff } from "@/lib/auth";
-import { getOfferings, getClassSizes } from "@/lib/queries";
+import { getClasses, getOfferings, getClassSizes } from "@/lib/queries";
 import { getSessions } from "@/lib/sessions";
 import { resolvePeriod } from "@/lib/periods";
 import { fmtDay, fmtTime, pct, shortClassName } from "@/lib/format";
@@ -23,7 +23,7 @@ function greeting() {
 export default async function DashboardHome() {
   const { supabase, profile } = await requireStaff();
   const week = resolvePeriod("week");
-  const [offerings, classSizes, sessions, { data: risk }] = await Promise.all([
+  const [offerings, allSizes, sessions, { data: riskRows }, visibleClasses] = await Promise.all([
     getOfferings(supabase, { activeOnly: true }),
     getClassSizes(supabase),
     getSessions(supabase, { from: week.from!, limit: 200 }),
@@ -33,8 +33,14 @@ export default async function DashboardHome() {
       .lt("percentage", MIN_ATTENDANCE_PCT)
       .gte("total", 3)
       .order("percentage")
-      .limit(8),
+      .limit(30),
+    getClasses(supabase),
   ]);
+  // Leave out departments hidden from this viewer (see OWNER_HIDDEN_DEPARTMENTS)
+  const visibleClassIds = new Set(visibleClasses.map((c) => c.id));
+  const classSizes = new Map([...allSizes].filter(([id]) => visibleClassIds.has(id)));
+  const visibleOfferings = new Set(offerings.map((o) => o.id));
+  const risk = (riskRows ?? []).filter((r) => visibleOfferings.has(r.offering_id as string)).slice(0, 8);
 
   const firstName = profile.full_name.split(" ")[0];
   const totalStudents = [...classSizes.values()].reduce((a, b) => a + b, 0);

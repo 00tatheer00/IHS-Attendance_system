@@ -20,7 +20,7 @@ export default async function TeacherPage({ params }: { params: Promise<{ id: st
   const [{ data: teacher }, { data: teachers }, offerings, owner] = await Promise.all([
     supabase.from("teachers").select("id, full_name, email, user_id").eq("id", id).maybeSingle(),
     supabase.from("teachers").select("id, full_name").order("full_name"),
-    getOfferings(supabase),
+    getOfferings(supabase, { includeHidden: true }),
     isOwner(),
   ]);
   if (!teacher) notFound();

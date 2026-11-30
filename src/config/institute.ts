@@ -35,6 +35,14 @@ export function initialPasswordFromCnic(cnic: string) {
 /** Students below this percentage are flagged "at risk". */
 export const MIN_ATTENDANCE_PCT = 75;
 
+/**
+ * Department codes hidden from the owner's (first admin's) dashboard. The
+ * owner is also a teacher and doesn't work with these departments; other
+ * admins (management) still see everything. Teachers are always limited to
+ * the departments of their own courses.
+ */
+export const OWNER_HIDDEN_DEPARTMENTS = ["EME"];
+
 export const TIMEZONE = "Asia/Karachi";
 
 /** Prefix written into every QR code so foreign QR codes are ignored instantly. */

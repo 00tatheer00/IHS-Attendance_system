@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { ArrowLeftIcon, ListIcon, UploadIcon, UsersIcon } from "lucide-react";
-import { requireStaff } from "@/lib/auth";
+import { hiddenDepartmentCodes, requireStaff } from "@/lib/auth";
 import { getClassSizes, getMyClasses, signPhotos } from "@/lib/queries";
 import { getStudents } from "@/lib/students";
 import { className, shortClassName } from "@/lib/format";
@@ -20,17 +20,18 @@ export const metadata: Metadata = { title: "Students" };
 export default async function StudentsPage({ searchParams }: { searchParams: Promise<{ class?: string }> }) {
   const { supabase, profile } = await requireStaff();
   const sp = await searchParams;
-  const [classes, { data: batches }, { data: departments }] = await Promise.all([
+  const [classes, { data: batches }, { data: departments }, hidden] = await Promise.all([
     getMyClasses(supabase, profile.role === "admin"),
     supabase.from("batches").select("id, name, session_label").order("created_at", { ascending: false }),
     supabase.from("departments").select("code, name, is_locked, has_sections").order("code"),
+    hiddenDepartmentCodes(),
   ]);
   // Teachers only see (and can add to) the departments they teach
   const myDeptCodes = new Set(classes.map((c) => c.department.code));
   const addStudent = (
     <AddStudentDialog
       batches={batches ?? []}
-      departments={(departments ?? []).filter((d) => profile.role === "admin" || myDeptCodes.has(d.code))}
+      departments={(departments ?? []).filter((d) => !hidden.has(d.code) && (profile.role === "admin" || myDeptCodes.has(d.code)))}
     />
   );
 
