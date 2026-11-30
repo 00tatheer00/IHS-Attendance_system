@@ -10,7 +10,7 @@ import { assignCourseTeacher, setTeacherRole, updateTeacherProfile } from "@/fea
 import { NativeSelect } from "@/components/common/native-select";
 import { TeacherActions } from "../teacher-dialogs";
 
-export function TeacherProfileForm({ teacherId, fullName, email }: { teacherId: string; fullName: string; email: string }) {
+export function TeacherProfileForm({ teacherId, fullName, email, readOnly = false }: { teacherId: string; fullName: string; email: string; readOnly?: boolean }) {
   const router = useRouter();
   const [, action, pending] = useActionState(async (prev: Awaited<ReturnType<typeof updateTeacherProfile>>, fd: FormData) => {
     const res = await updateTeacherProfile(teacherId, prev, fd);
@@ -23,6 +23,7 @@ export function TeacherProfileForm({ teacherId, fullName, email }: { teacherId: 
 
   return (
     <form action={action} className="space-y-4">
+      <fieldset disabled={readOnly} className="space-y-4">
       <div className="space-y-1.5">
         <Label htmlFor="full_name">Full name</Label>
         <Input id="full_name" name="full_name" defaultValue={fullName} className="h-11" required />
@@ -35,6 +36,8 @@ export function TeacherProfileForm({ teacherId, fullName, email }: { teacherId: 
         {pending ? <Loader2Icon className="animate-spin" /> : <SaveIcon />}
         Save changes
       </Button>
+      </fieldset>
+      {readOnly && <p className="text-xs text-muted-foreground">Only the system owner can change an administrator’s details.</p>}
     </form>
   );
 }
@@ -44,11 +47,13 @@ export function TeacherAccountCard({
   name,
   role,
   isSelf,
+  canManage,
 }: {
   teacherId: string;
   name: string;
   role: "admin" | "teacher" | null;
   isSelf: boolean;
+  canManage: boolean;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -65,7 +70,7 @@ export function TeacherAccountCard({
         </p>
       </div>
       <div className="flex flex-wrap gap-2">
-        {!isSelf && (
+        {canManage && !isSelf && (
           <Button
             variant="outline"
             disabled={pending}
@@ -82,8 +87,9 @@ export function TeacherAccountCard({
             {makeAdmin ? "Make admin" : "Remove admin"}
           </Button>
         )}
-        {!isSelf && <TeacherActions teacherId={teacherId} name={name} inline />}
+        {canManage && !isSelf && <TeacherActions teacherId={teacherId} name={name} inline />}
         {isSelf && <p className="text-sm text-muted-foreground">This is your own account.</p>}
+        {!canManage && !isSelf && <p className="text-sm text-muted-foreground">Passwords, access and roles are managed by the system owner.</p>}
       </div>
     </div>
   );

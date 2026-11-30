@@ -1,7 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { assertStaff, isOwner } from "@/lib/auth";
+import { assertStaff, isOwner, ownerUserId } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/server";
 
 export type TeacherState = { error?: string; ok?: string } | undefined;
@@ -9,6 +9,13 @@ export type TeacherState = { error?: string; ok?: string } | undefined;
 async function assertAdmin() {
   const viewer = await assertStaff();
   if (viewer.profile.role !== "admin") throw new Error("Only an administrator can manage teachers.");
+  return viewer;
+}
+
+/** Passwords, access and roles are managed only by the owner, so no other admin can take over an account. */
+async function assertOwner() {
+  const viewer = await assertAdmin();
+  if (!(await isOwner())) throw new Error("Only the system owner can do this.");
   return viewer;
 }
 
@@ -42,7 +49,11 @@ export async function createTeacher(_: TeacherState, fd: FormData): Promise<Teac
 }
 
 export async function resetTeacherPassword(teacherId: string, password: string): Promise<{ error?: string }> {
-  await assertAdmin();
+  try {
+    await assertOwner();
+  } catch (e) {
+    return { error: (e as Error).message };
+  }
   if (password.length < 8) return { error: "Password needs at least 8 characters." };
   const admin = createAdminClient();
   const { data: t } = await admin.from("teachers").select("user_id").eq("id", teacherId).single();
@@ -53,7 +64,12 @@ export async function resetTeacherPassword(teacherId: string, password: string):
 
 /** Removes the teacher's login. Their courses and attendance history stay. */
 export async function removeTeacherAccess(teacherId: string): Promise<{ error?: string }> {
-  const { userId } = await assertAdmin();
+  let userId: string;
+  try {
+    ({ userId } = await assertOwner());
+  } catch (e) {
+    return { error: (e as Error).message };
+  }
   const admin = createAdminClient();
   const { data: t } = await admin.from("teachers").select("user_id").eq("id", teacherId).single();
   if (!t?.user_id) return { error: "This teacher has no login." };
@@ -83,7 +99,7 @@ const profileSchema = z.object({
 
 /** Updates a teacher's name and email (also their sign-in email when they have a login). */
 export async function updateTeacherProfile(teacherId: string, _: TeacherState, fd: FormData): Promise<TeacherState> {
-  await assertAdmin();
+  const viewer = await assertAdmin();
   const parsed = profileSchema.safeParse(Object.fromEntries(fd));
   if (!parsed.success) return { error: parsed.error.issues[0]?.message };
   const { full_name, email } = parsed.data;
@@ -91,6 +107,11 @@ export async function updateTeacherProfile(teacherId: string, _: TeacherState, f
   const admin = createAdminClient();
   const { data: t } = await admin.from("teachers").select("user_id, email").eq("id", teacherId).single();
   if (!t) return { error: "Teacher not found." };
+  // Another admin's login (name/email) can be changed only by the owner or by that admin
+  if (t.user_id && t.user_id !== viewer.userId && !(await isOwner())) {
+    const { data: target } = await admin.from("profiles").select("role").eq("id", t.user_id).maybeSingle();
+    if (target?.role === "admin" || t.user_id === (await ownerUserId())) return { error: "Only the system owner can change an administrator’s details." };
+  }
 
   if (t.user_id) {
     const changes: { email?: string; email_confirm?: boolean; user_metadata: { full_name: string } } = { user_metadata: { full_name } };
@@ -109,7 +130,12 @@ export async function updateTeacherProfile(teacherId: string, _: TeacherState, f
 
 /** Makes a teacher an administrator, or back to a regular teacher. */
 export async function setTeacherRole(teacherId: string, role: "admin" | "teacher"): Promise<{ error?: string }> {
-  const { userId } = await assertAdmin();
+  let userId: string;
+  try {
+    ({ userId } = await assertOwner());
+  } catch (e) {
+    return { error: (e as Error).message };
+  }
   const admin = createAdminClient();
   const { data: t } = await admin.from("teachers").select("user_id").eq("id", teacherId).single();
   if (!t?.user_id) return { error: "This teacher has no login." };

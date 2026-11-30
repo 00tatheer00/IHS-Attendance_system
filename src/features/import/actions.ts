@@ -86,18 +86,40 @@ export async function commitImport(input: z.infer<typeof commitSchema>): Promise
   if (placement.error) return { created: 0, updated: 0, error: placement.error };
 
   // Merge with existing rows so blanks in the file never erase saved data
-  const ex = new Map<string, { gender: string | null; cnic: string | null; phone: string | null; remarks: string | null }>();
+  type Existing = {
+    full_name: string;
+    father_name: string | null;
+    gender: string | null;
+    cnic: string | null;
+    phone: string | null;
+    remarks: string | null;
+    info_submitted_at: string | null;
+  };
+  const ex = new Map<string, Existing>();
   for (let i = 0; i < rows.length; i += 200) {
     const { data: existing, error } = await supabase
       .from("students")
-      .select("roll_no, gender, cnic, phone, remarks")
+      .select("roll_no, full_name, father_name, gender, cnic, phone, remarks, info_submitted_at")
       .in("roll_no", rows.slice(i, i + 200).map((r) => r.roll_no));
     if (error) return { created: 0, updated: 0, error: error.message };
-    for (const s of existing ?? []) ex.set(s.roll_no, s);
+    for (const s of (existing ?? []) as (Existing & { roll_no: string })[]) ex.set(s.roll_no, s);
   }
 
   const payload = rows.map((r) => {
     const prev = ex.get(r.roll_no);
+    // Students who filled in the form typed their own details: the file never overwrites them
+    if (prev?.info_submitted_at) {
+      return {
+        roll_no: r.roll_no,
+        full_name: prev.full_name,
+        father_name: prev.father_name,
+        class_id: placement.classIdOf(deptId.get(r.department_code)!, sectionOf(r))!,
+        gender: prev.gender,
+        cnic: prev.cnic,
+        phone: prev.phone,
+        remarks: r.remarks || prev.remarks || null,
+      };
+    }
     return {
       roll_no: r.roll_no,
       full_name: r.full_name,

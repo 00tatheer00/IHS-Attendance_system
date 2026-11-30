@@ -42,6 +42,8 @@ export interface Student {
   gender: Gender | null;
   cnic: string | null;
   phone: string | null;
+  email: string | null;
+  info_submitted_at: string | null;
   class_id: string;
   photo_path: string | null;
   qr_token: string;

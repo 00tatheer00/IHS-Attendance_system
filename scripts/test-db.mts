@@ -162,4 +162,25 @@ await as(STU_USER, async () => {
 });
 console.log("✓ RLS: student reads only own data and cannot mark/edit attendance");
 
+// --- Only the owner (first admin) can delete attendance; a second admin and the course's teacher can't
+const MGR = "00000000-0000-0000-0000-00000000000d";
+await db.exec(`insert into auth.users values ('${MGR}', 'manager@ihs');
+  insert into public.profiles (id, role, full_name, created_at) values ('${MGR}', 'admin', 'Manager', now() + interval '1 day');`);
+// give T2 their own course + class, so they "manage" it
+const off2 = await as(ADMIN, () => one<{ id: string }>(`
+  insert into public.course_offerings (subject_id, class_id, teacher_id, term_label)
+  select s.id, $1, (select id from public.teachers where user_id = $2), 'Other term' from public.subjects s where s.code='ICT' returning id`, [cls!.id, T2]));
+const ses2 = await as(T2, () => one<{ id: string }>(`insert into public.sessions (offering_id) values ($1) returning id`, [off2!.id]));
+for (const who of [T2, MGR]) {
+  await as(who, async () => {
+    assert.equal((await db.query(`delete from public.sessions where id = $1 returning id`, [ses2!.id])).rows.length, 0);
+    assert.equal((await db.query(`delete from public.attendance returning id`)).rows.length, 0);
+    assert.equal((await db.query(`delete from public.course_offerings where id = $1 returning id`, [off2!.id])).rows.length, 0);
+  });
+}
+// the manager can still take attendance in any course
+await as(MGR, () => db.query(`update public.sessions set topic = 'Checked' where id = $1`, [ses2!.id]));
+assert.equal((await as(ADMIN, () => db.query(`delete from public.sessions where id = $1 returning id`, [ses2!.id]))).rows.length, 1);
+console.log("✓ only the owner can delete classes held, attendance and courses");
+
 console.log("\nAll database checks passed.");

@@ -85,6 +85,7 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
               gender: student.gender,
               cnic: student.cnic,
               phone: student.phone,
+              email: student.email,
               status: student.status,
               remarks: student.remarks,
               has_account: !!student.user_id,

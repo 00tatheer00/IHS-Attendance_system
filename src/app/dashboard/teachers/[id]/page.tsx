@@ -30,6 +30,8 @@ export default async function TeacherPage({ params }: { params: Promise<{ id: st
     : { data: null };
   const role = (login?.role as "admin" | "teacher" | undefined) ?? null;
   const isSelf = teacher.user_id === userId;
+  // Only the owner manages logins; an admin’s details can be edited by the owner or by that admin
+  const canEditProfile = owner || isSelf || role !== "admin";
 
   const courses = offerings.filter((o) => o.teacher.id === teacher.id);
   const others = offerings.filter((o) => o.teacher.id !== teacher.id);
@@ -66,12 +68,12 @@ export default async function TeacherPage({ params }: { params: Promise<{ id: st
       <div className="grid gap-4 lg:grid-cols-2">
         <section className="surface rounded-3xl p-5">
           <h2 className="mb-4 font-semibold">Profile</h2>
-          <TeacherProfileForm teacherId={teacher.id} fullName={teacher.full_name} email={teacher.email ?? ""} />
+          <TeacherProfileForm teacherId={teacher.id} fullName={teacher.full_name} email={teacher.email ?? ""} readOnly={!canEditProfile} />
         </section>
 
         <section className="surface rounded-3xl p-5">
           <h2 className="mb-4 font-semibold">Account</h2>
-          <TeacherAccountCard teacherId={teacher.id} name={teacher.full_name} role={role} isSelf={isSelf} />
+          <TeacherAccountCard teacherId={teacher.id} name={teacher.full_name} role={role} isSelf={isSelf} canManage={owner} />
         </section>
 
         <section className="surface rounded-3xl p-5 lg:col-span-2">

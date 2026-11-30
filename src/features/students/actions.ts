@@ -3,7 +3,7 @@ import { invalidatePublic } from "@/lib/public";
 import { randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { assertStaff } from "@/lib/auth";
+import { assertStaff, isOwner } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/server";
 import { initialPasswordFromCnic, sectionForRoll, studentEmail } from "@/config/institute";
 import { ensureClasses, mirrorCourses } from "@/lib/class-placement";
@@ -23,6 +23,7 @@ const editSchema = z.object({
     })
     .refine((v) => v === "" || /^\d{5}-\d{7}-\d$/.test(v), "CNIC must have 13 digits"),
   phone: z.string().trim().max(30).optional(),
+  email: z.union([z.literal(""), z.string().trim().toLowerCase().email("Enter a valid email").max(120)]).optional(),
   status: z.enum(["active", "inactive", "graduated"]),
   remarks: z.string().trim().max(200).optional(),
 });
@@ -40,11 +41,15 @@ export async function updateStudent(id: string, _: ActionState, fd: FormData): P
       gender: v.gender || null,
       cnic: v.cnic || null,
       phone: v.phone || null,
+      email: v.email || null,
       status: v.status,
       remarks: v.remarks || null,
     })
     .eq("id", id);
-  if (error) return { error: error.code === "23514" ? "Check the CNIC format." : error.message };
+  if (error) {
+    if (error.code === "23505") return { error: "Another student already uses this email." };
+    return { error: error.code === "23514" ? "Check the CNIC and email format." : error.message };
+  }
   revalidatePath("/dashboard", "layout");
   invalidatePublic();
   return { ok: "Saved." };
@@ -101,9 +106,12 @@ export async function createPortalAccounts(studentIds?: string[]): Promise<Accou
     let uid: string | undefined;
     const created = await admin.auth.admin.createUser({ email, password, email_confirm: true, user_metadata: { roll_no: s.roll_no } });
     if (created.error) {
-      // Account may already exist from an earlier partial run → reuse it.
-      const { data: list } = await admin.auth.admin.listUsers({ page: 1, perPage: 1000 });
-      uid = list?.users.find((u) => u.email === email)?.id;
+      // Account may already exist from an earlier partial run → reuse it (search every page of users).
+      for (let page = 1; !uid; page++) {
+        const { data: list } = await admin.auth.admin.listUsers({ page, perPage: 1000 });
+        uid = list?.users.find((u) => u.email === email)?.id;
+        if (!list || list.users.length < 1000) break;
+      }
       if (!uid) { result.failed.push({ roll_no: s.roll_no, reason: created.error.message }); continue; }
       await admin.auth.admin.updateUserById(uid, { password });
     } else uid = created.data.user.id;
@@ -149,6 +157,9 @@ export async function deleteStudent(id: string): Promise<{ error?: string }> {
   const { data: s, error: readErr } = await supabase.from("students").select("user_id, photo_path").eq("id", id).maybeSingle();
   if (readErr) return { error: readErr.message };
   if (!s) return { error: "Student not found." };
+  // Deleting a student also deletes their attendance, which only the owner may do
+  const { count: marks } = await supabase.from("attendance").select("id", { count: "exact", head: true }).eq("student_id", id);
+  if (marks && !(await isOwner())) return { error: "This student has attendance records. Only the system owner can delete them." };
   const { error } = await supabase.from("students").delete().eq("id", id);
   if (error) return { error: error.message };
   await cleanupStudentFiles([s]);
@@ -163,16 +174,9 @@ export async function deleteStudent(id: string): Promise<{ error?: string }> {
  * class itself.
  */
 export async function deleteClass(classId: string): Promise<{ error?: string; students?: number }> {
-  const { supabase, profile } = await assertStaff();
-  if (profile.role !== "admin") {
-    // A teacher may delete a class only if every course in it is theirs (no one else's data is touched)
-    const admin = createAdminClient();
-    const [{ count: all }, { count: mine }] = await Promise.all([
-      admin.from("course_offerings").select("id", { count: "exact", head: true }).eq("class_id", classId),
-      supabase.from("course_offerings").select("id", { count: "exact", head: true }).eq("class_id", classId),
-    ]);
-    if (!mine || mine !== all) return { error: "You can only delete classes you teach (and no other teacher teaches)." };
-  }
+  const { supabase } = await assertStaff();
+  // Deletes every course, class held and attendance record of the class: owner only
+  if (!(await isOwner())) return { error: "Only the system owner can delete a whole class." };
 
   const students: { user_id: string | null; photo_path: string | null }[] = [];
   for (let from = 0; ; from += 1000) {

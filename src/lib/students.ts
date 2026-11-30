@@ -4,7 +4,7 @@ import type { CardStudent } from "@/components/id-card/card-pdf";
 import { CLASS_SELECT, type StudentWithClass } from "@/lib/types";
 import { fetchAll, signPhotos } from "@/lib/queries";
 
-export const STUDENT_SELECT = `id, user_id, roll_no, full_name, father_name, gender, cnic, phone, class_id, photo_path, qr_token, status, remarks, class:classes(${CLASS_SELECT})`;
+export const STUDENT_SELECT = `id, user_id, roll_no, full_name, father_name, gender, cnic, phone, email, info_submitted_at, class_id, photo_path, qr_token, status, remarks, class:classes(${CLASS_SELECT})`;
 
 export async function getStudents(supabase: SupabaseClient, opts: { classId?: string } = {}) {
   const rows = await fetchAll<StudentWithClass>((a, b) => {

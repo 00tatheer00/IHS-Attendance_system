@@ -180,7 +180,7 @@
   }
   /* Frosted app bars */
   .glass {
-    background-color: rgb(255 255 255 / 0.78);
+    background-color: rgb(255 255 255 / 0.92);
     backdrop-filter: saturate(180%) blur(18px);
     -webkit-backdrop-filter: saturate(180%) blur(18px);
   }
@@ -241,6 +241,44 @@
   }
 }
 
+/* ---------- Form & success motion ---------- */
+@layer utilities {
+  .anim-shake { animation: shake 420ms cubic-bezier(.36,.07,.19,.97) both; }
+  .anim-pop { animation: pop 520ms cubic-bezier(.22,1.4,.36,1) both; }
+  .anim-fade-up { animation: rise 460ms var(--ease-out) both; }
+  .anim-draw { stroke-dasharray: 48; stroke-dashoffset: 48; animation: draw 520ms 260ms var(--ease-out) forwards; }
+  .anim-ring { animation: ring-out 1200ms 200ms var(--ease-out) both; }
+  .confetti {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 8px;
+    height: 8px;
+    border-radius: 2px;
+    opacity: 0;
+    animation: burst 900ms 220ms cubic-bezier(.15,.7,.3,1) forwards;
+  }
+}
+@keyframes shake {
+  10%, 90% { transform: translateX(-1px); }
+  20%, 80% { transform: translateX(3px); }
+  30%, 50%, 70% { transform: translateX(-5px); }
+  40%, 60% { transform: translateX(5px); }
+}
+@keyframes pop {
+  0% { opacity: 0; transform: scale(0.4); }
+  100% { opacity: 1; transform: scale(1); }
+}
+@keyframes draw { to { stroke-dashoffset: 0; } }
+@keyframes ring-out {
+  0% { opacity: 0.55; transform: scale(0.6); }
+  100% { opacity: 0; transform: scale(1.9); }
+}
+@keyframes burst {
+  0% { opacity: 1; transform: translate(-50%, -50%) rotate(0deg); }
+  100% { opacity: 0; transform: translate(calc(-50% + var(--x)), calc(-50% + var(--y))) rotate(var(--r)); }
+}
+
 @keyframes shimmer {
   100% { transform: translateX(100%); }
 }
@@ -257,7 +295,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .shimmer::after, .page-enter, .stagger > *, .ring-fill { animation: none; }
+  .shimmer::after, .page-enter, .stagger > *, .ring-fill, .anim-shake, .anim-pop, .anim-fade-up, .anim-ring { animation: none; }
+  .anim-draw { animation: none; stroke-dashoffset: 0; }
+  .confetti { display: none; }
   .lift, .pressable { transition: none; }
 }
 

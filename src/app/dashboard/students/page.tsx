@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { ArrowLeftIcon, ListIcon, UploadIcon, UsersIcon } from "lucide-react";
-import { requireStaff } from "@/lib/auth";
+import { isOwner, requireStaff } from "@/lib/auth";
 import { getClassSizes, getMyClasses, signPhotos } from "@/lib/queries";
 import { getStudents } from "@/lib/students";
 import { className, shortClassName } from "@/lib/format";
@@ -26,6 +26,7 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
     supabase.from("batches").select("id, name, session_label").order("created_at", { ascending: false }),
     supabase.from("departments").select("code, name, is_locked, has_sections").order("code"),
   ]);
+  const owner = await isOwner();
   // Teachers only see (and can add to) the departments they teach
   const myDeptCodes = new Set(classes.map((c) => c.department.code));
   const addStudent = (
@@ -114,7 +115,7 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
                 ID cards
               </LinkButton>
             )}
-            {selected && (profile.role === "admin" || myDeptCodes.has(selected.department.code)) && (
+            {selected && owner && (
               <DeleteClassButton classId={selected.id} label={className(selected)} code={selected.department.code} students={students.length} />
             )}
           </>

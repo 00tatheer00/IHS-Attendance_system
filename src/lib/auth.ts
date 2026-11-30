@@ -64,15 +64,20 @@ export async function assertStaff() {
  * Only the owner may permanently delete attendance (a single class or a
  * whole day); other admins (e.g. management) cannot.
  */
-export const isOwner = cache(async () => {
-  const viewer = await getViewer();
-  if (!viewer || viewer.profile.role !== "admin") return false;
+export const ownerUserId = cache(async (): Promise<string | null> => {
   const { data } = await createAdminClient()
     .from("profiles")
     .select("id")
     .eq("role", "admin")
     .order("created_at", { ascending: true })
+    .order("id", { ascending: true })
     .limit(1)
     .maybeSingle();
-  return data?.id === viewer.userId;
+  return (data?.id as string | undefined) ?? null;
+});
+
+export const isOwner = cache(async () => {
+  const viewer = await getViewer();
+  if (!viewer || viewer.profile.role !== "admin") return false;
+  return (await ownerUserId()) === viewer.userId;
 });

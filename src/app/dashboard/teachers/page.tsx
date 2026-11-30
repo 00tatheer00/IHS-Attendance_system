@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { BookOpenIcon, ChevronRightIcon, MailIcon, ShieldCheckIcon } from "lucide-react";
-import { requireStaff } from "@/lib/auth";
+import { isOwner, requireStaff } from "@/lib/auth";
 import { getOfferings } from "@/lib/queries";
 import { shortClassName } from "@/lib/format";
 import { deptTheme } from "@/lib/dept-theme";
@@ -21,6 +21,7 @@ export default async function TeachersPage() {
     supabase.from("profiles").select("id, role"),
     getOfferings(supabase),
   ]);
+  const owner = await isOwner();
   const roleOf = new Map((profiles ?? []).map((p) => [p.id as string, p.role as string]));
 
   return (
@@ -60,7 +61,7 @@ export default async function TeachersPage() {
                 </div>
                 <ChevronRightIcon className="mt-3 size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
                 </Link>
-                {role && t.user_id !== userId && <TeacherActions teacherId={t.id} name={t.full_name} />}
+                {owner && role && t.user_id !== userId && <TeacherActions teacherId={t.id} name={t.full_name} />}
               </div>
               <div className="mt-4 border-t pt-3">
                 <div className="mb-2 flex items-center gap-1.5 text-xs font-medium text-muted-foreground">

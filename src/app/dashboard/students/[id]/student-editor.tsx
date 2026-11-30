@@ -39,6 +39,7 @@ interface Props {
     gender: Gender | null;
     cnic: string | null;
     phone: string | null;
+    email: string | null;
     status: string;
     remarks: string | null;
     has_account: boolean;
@@ -126,6 +127,10 @@ export function StudentEditor({ student }: Props) {
           <div className="space-y-1.5">
             <Label htmlFor="phone">Phone</Label>
             <Input id="phone" name="phone" defaultValue={student.phone ?? ""} inputMode="tel" />
+          </div>
+          <div className="space-y-1.5 sm:col-span-2">
+            <Label htmlFor="email">Email (attendance reports are sent here)</Label>
+            <Input id="email" name="email" type="email" defaultValue={student.email ?? ""} inputMode="email" autoComplete="off" />
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="status">Status</Label>

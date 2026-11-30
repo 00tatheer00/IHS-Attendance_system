@@ -68,6 +68,8 @@ export async function submitStudentInfo(_: InfoFormState, fd: FormData): Promise
 }
 
 async function submit(fd: FormData): Promise<InfoFormState> {
+  // Hidden field only bots fill in: reject quietly, save nothing
+  if (String(fd.get("website") ?? "").trim()) return { error: NOT_READY };
   const parsed = schema.safeParse(Object.fromEntries(fd));
   if (!parsed.success) {
     const issue = parsed.error.issues[0];
