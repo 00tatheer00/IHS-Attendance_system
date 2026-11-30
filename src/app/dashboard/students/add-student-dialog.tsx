@@ -16,7 +16,7 @@ import { cn } from "@/lib/utils";
 interface Props {
   batches: { id: string; name: string; session_label: string | null }[];
   departments: { code: string; name: string; is_locked: boolean; has_sections: boolean }[];
-  /** Large full-width button (home screen). */
+  /** Compact white button for the home screen banner. */
   big?: boolean;
 }
 
@@ -47,8 +47,10 @@ export function AddStudentDialog({ batches, departments, big = false }: Props) {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       {big ? (
-        <DialogTrigger render={<Button size="lg" className="mb-5 h-16 w-full rounded-2xl text-base font-semibold shadow-lg [&_svg]:size-6" />}>
-          <UserPlusIcon /> Add new student
+        <DialogTrigger
+          render={<Button size="sm" className="h-9 rounded-full bg-white px-3.5 font-semibold text-indigo-950 shadow-sm hover:bg-white/90" />}
+        >
+          <UserPlusIcon /> Add student
         </DialogTrigger>
       ) : (
         <DialogTrigger render={<Button />}>

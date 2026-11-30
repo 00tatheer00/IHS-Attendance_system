@@ -58,7 +58,7 @@ export default async function DashboardHome() {
       <>
         <h1 className="text-2xl font-semibold tracking-tight">{greeting()}, {firstName}</h1>
         <p className="mt-1 text-sm text-muted-foreground">Let’s get your classes ready. It takes about five minutes.</p>
-        <div className="mt-5">{addStudent}</div>
+        {addStudent && <div className="mt-4 [&_button]:bg-primary [&_button]:text-primary-foreground [&_button]:hover:bg-primary/90">{addStudent}</div>}
         <ol className="mt-6 space-y-3">
           <Step n={1} done={totalStudents > 0} title="Import your students" text="Upload the class list (Excel or PDF). You’ll review it before saving." href="/dashboard/import" icon={<UploadIcon />} />
           <Step n={2} done={offerings.length > 0} title="Add ICT to your classes" text="Pick the classes you teach; students are enrolled automatically." href="/dashboard/courses" icon={<BookOpenIcon />} />
@@ -76,8 +76,13 @@ export default async function DashboardHome() {
       <section className="bg-hero relative mb-5 overflow-hidden rounded-[28px] p-5 text-white shadow-2xl shadow-indigo-950/25">
         <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_right,rgb(255_255_255/0.04)_1px,transparent_1px),linear-gradient(to_bottom,rgb(255_255_255/0.04)_1px,transparent_1px)] bg-size-[22px_22px] [mask-image:radial-gradient(ellipse_at_top_right,black,transparent_70%)]" />
         <div className="relative">
-          <p className="text-sm text-indigo-100/80">{greeting()} 👋</p>
-          <h1 className="text-2xl font-bold tracking-tight">{firstName}</h1>
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-sm text-indigo-100/80">{greeting()} 👋</p>
+              <h1 className="truncate text-2xl font-bold tracking-tight">{firstName}</h1>
+            </div>
+            {addStudent}
+          </div>
           <div className="mt-4 flex flex-wrap gap-2 text-xs font-medium">
             <span className="rounded-full bg-white/10 px-3 py-1 ring-1 ring-white/15 backdrop-blur">{totalStudents} students</span>
             <span className="rounded-full bg-white/10 px-3 py-1 ring-1 ring-white/15 backdrop-blur">{offerings.length} courses</span>
@@ -87,8 +92,6 @@ export default async function DashboardHome() {
           </div>
         </div>
       </section>
-
-      {addStudent}
 
       {open.map((s) => (
         <Link key={s.id} href={`/scan/${s.id}`} className="lift mb-4 flex items-center gap-3 rounded-2xl border border-emerald-200 bg-linear-to-r from-emerald-50 to-white p-4">
