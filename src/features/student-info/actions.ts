@@ -55,7 +55,7 @@ const schema = z
 const titleCase = (s: string) => s.replace(/\s+/g, " ").toLowerCase().replace(/(^|[\s.'-])\p{L}/gu, (m) => m.toUpperCase());
 const NOT_READY = "The form isn’t ready yet. Please try again later.";
 
-/** Public: a student submits their own details once. Creates or completes their record in the right department. */
+/** Public: a student on the class list submits their own details once. */
 export async function submitStudentInfo(_: InfoFormState, fd: FormData): Promise<InfoFormState> {
   const res = await submit(fd);
   if (res?.ok) return res;
@@ -77,79 +77,147 @@ async function submit(fd: FormData): Promise<InfoFormState> {
     return { error: issue?.message, field: issue?.path[0]?.toString() };
   }
   const v = { ...parsed.data, full_name: titleCase(parsed.data.full_name), father_name: titleCase(parsed.data.father_name) };
-  const [code, intake] = v.roll_no.split("-") as [string, string, string];
   const db = createAdminClient();
 
-  const [{ data: dept }, { data: batch }] = await Promise.all([
-    db.from("departments").select("id, name, is_locked, has_sections").eq("code", code).maybeSingle(),
-    db.from("batches").select("id, name").eq("intake_code", intake).maybeSingle(),
-  ]);
-  if (!dept) return { error: `“${code}” is not a department code. Check your roll number.`, field: "roll_no" };
-  if (dept.is_locked) return { error: `${dept.name} is not taking this form yet.`, field: "roll_no" };
-  if (!batch) return { error: `Batch “${intake}” was not found. Check your roll number.`, field: "roll_no" };
-
-  // Already submitted for this roll number?
-  const { data: existing, error: exErr } = await db
-    .from("students")
-    .select("id, info_submitted_at")
-    .eq("roll_no", v.roll_no)
-    .maybeSingle();
+  // Only students already on the institute's class list can submit (no new records from the form)
+  const { data: found, error: exErr } = await db.from("students").select(LOOKUP_SELECT).eq("roll_no", v.roll_no).maybeSingle();
   if (exErr) {
     console.error("student info form:", exErr.message);
     return { error: NOT_READY };
   }
-  if (existing?.info_submitted_at) {
+  const existing = found as unknown as LookupRow | null;
+  if (!existing || existing.status !== "active" || existing.class.department.is_locked) {
+    return { error: `${v.roll_no} is not on the class list. Check the roll number on your ID card, or ask your teacher.`, field: "roll_no" };
+  }
+  if (existing.info_submitted_at) {
     return { error: `${v.roll_no} has already submitted the form. If something is wrong, tell your teacher.`, field: "roll_no" };
+  }
+  // The name must match the name on the class list (spelling may differ a little)
+  if (!namesMatch(existing.full_name, v.full_name)) {
+    return { error: `${v.roll_no} belongs to another student. Check your roll number.`, field: "roll_no" };
   }
 
   // The same person can't submit under another roll number
-  const [byEmail, byCnic, byName] = await Promise.all([
+  const [byEmail, byCnic] = await Promise.all([
     db.from("students").select("roll_no").ilike("email", v.email.replace(/[\\%_]/g, "\\$&")).neq("roll_no", v.roll_no).limit(1),
     db.from("students").select("roll_no").eq("cnic", v.cnic).neq("roll_no", v.roll_no).limit(1),
-    db
-      .from("students")
-      .select("roll_no")
-      .ilike("full_name", v.full_name)
-      .ilike("father_name", v.father_name)
-      .not("info_submitted_at", "is", null)
-      .neq("roll_no", v.roll_no)
-      .limit(1),
   ]);
   if (byEmail.data?.length) return { error: `This email is already used by ${byEmail.data[0]!.roll_no}.`, field: "email" };
   if (byCnic.data?.length) return { error: `This CNIC is already registered with ${byCnic.data[0]!.roll_no}.`, field: "cnic" };
-  if (byName.data?.length) return { error: `${v.full_name} has already submitted the form with roll number ${byName.data[0]!.roll_no}.`, field: "full_name" };
 
-  const details = {
-    full_name: v.full_name,
-    father_name: v.father_name,
-    gender: v.gender,
-    cnic: v.cnic,
-    phone: v.phone,
-    email: v.email,
-    info_submitted_at: new Date().toISOString(),
-  };
-  const section = dept.has_sections ? sectionForRoll(v.roll_no) : null;
-
-  if (existing) {
-    // Complete the record the institute already has (only if nobody submitted in the meantime)
-    const { data: done, error } = await db.from("students").update(details).eq("id", existing.id).is("info_submitted_at", null).select("id");
-    if (error) return failure(error);
-    if (!done?.length) return { error: `${v.roll_no} has already submitted the form.`, field: "roll_no" };
-  } else {
-    // New student: place them in their department / batch / section automatically
-    const placement = await ensureClasses(db, batch.id, [{ departmentId: dept.id, section }]);
-    const classId = placement.classIdOf(dept.id, section);
-    if (placement.error || !classId) {
-      console.error("student info form placement:", placement.error);
-      return { error: NOT_READY };
-    }
-    await mirrorCourses(db, batch.id, [dept.id]);
-    const { error } = await db.from("students").insert({ roll_no: v.roll_no, class_id: classId, ...details });
-    if (error) return failure(error);
-  }
+  const { data: done, error } = await db
+    .from("students")
+    .update({
+      full_name: v.full_name,
+      father_name: v.father_name,
+      gender: v.gender,
+      cnic: v.cnic,
+      phone: v.phone,
+      email: v.email,
+      info_submitted_at: new Date().toISOString(),
+    })
+    .eq("id", existing.id)
+    .is("info_submitted_at", null)
+    .select("id");
+  if (error) return failure(error);
+  if (!done?.length) return { error: `${v.roll_no} has already submitted the form.`, field: "roll_no" };
 
   revalidatePath("/dashboard", "layout");
-  return { ok: { name: v.full_name, roll: v.roll_no, department: dept.name, section, batch: batch.name } };
+  const c = existing.class;
+  return { ok: { name: v.full_name, roll: v.roll_no, department: c.department.name, section: c.section, batch: c.batch.name } };
+}
+
+// ---------- Public: find yourself on the class list ---------------------------
+
+const LOOKUP_SELECT =
+  "id, roll_no, full_name, status, info_submitted_at, class:classes(section, department:departments(code, name, is_locked), batch:batches(name))";
+interface LookupRow {
+  id: string;
+  roll_no: string;
+  full_name: string;
+  status: string;
+  info_submitted_at: string | null;
+  class: { section: string | null; department: { code: string; name: string; is_locked: boolean }; batch: { name: string } };
+}
+
+// Common name parts that don't identify a person
+const NAME_FILLERS = new Set(["muhammad", "mohammad", "mohammed", "muhammed", "md", "m", "syed", "sayed", "bibi", "khan", "ullah", "ul", "un", "ur"]);
+const nameWords = (s: string) =>
+  s
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[^\p{L}\s]/gu, " ")
+    .split(/\s+/)
+    .filter((w) => w.length > 1 && !NAME_FILLERS.has(w));
+
+function editDistance(a: string, b: string) {
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array<number>(b.length).fill(0)]);
+  for (let j = 1; j <= b.length; j++) d[0]![j] = j;
+  for (let i = 1; i <= a.length; i++)
+    for (let j = 1; j <= b.length; j++)
+      d[i]![j] = Math.min(d[i - 1]![j]! + 1, d[i]![j - 1]! + 1, d[i - 1]![j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1));
+  return d[a.length]![b.length]!;
+}
+
+/** Same person? At least one distinctive name word in common (allows small spelling differences). */
+function namesMatch(onList: string, typed: string) {
+  const a = nameWords(onList);
+  const b = nameWords(typed);
+  if (!a.length || !b.length) return true; // nothing distinctive to compare
+  const close = (x: string, y: string) =>
+    x === y || (Math.min(x.length, y.length) >= 4 && (x.startsWith(y.slice(0, 4)) || y.startsWith(x.slice(0, 4)) || editDistance(x, y) <= 2));
+  return a.some((x) => b.some((y) => close(x, y)));
+}
+
+export type RollLookup =
+  | { status: "found"; roll: string; name: string; code: string; department: string; section: string | null; batch: string }
+  | { status: "submitted"; roll: string; name: string }
+  | { status: "not_found"; roll: string }
+  | { status: "error"; roll: string }
+  | { status: "invalid" };
+
+/** Public: who is this roll number? Shows only name, department, section and batch. */
+export async function lookupRoll(input: string): Promise<RollLookup> {
+  const roll = normalizeRoll(input ?? "");
+  if (!roll) return { status: "invalid" };
+  const { data, error } = await createAdminClient().from("students").select(LOOKUP_SELECT).eq("roll_no", roll).maybeSingle();
+  if (error) {
+    console.error("lookupRoll:", error.message);
+    return { status: "error", roll };
+  }
+  const s = data as unknown as LookupRow | null;
+  if (!s || s.status !== "active" || s.class.department.is_locked) return { status: "not_found", roll };
+  if (s.info_submitted_at) return { status: "submitted", roll, name: s.full_name };
+  return {
+    status: "found",
+    roll,
+    name: s.full_name,
+    code: s.class.department.code,
+    department: s.class.department.name,
+    section: s.class.section,
+    batch: s.class.batch.name,
+  };
+}
+
+/** Public: a department's class list (roll + name only) so students can find their own roll number. */
+export async function departmentList(code: string): Promise<{ roll: string; name: string; section: string | null; done: boolean }[]> {
+  const clean = String(code ?? "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 5);
+  if (!clean) return [];
+  const db = createAdminClient();
+  const { data: dept } = await db.from("departments").select("id, is_locked").eq("code", clean).maybeSingle();
+  if (!dept || dept.is_locked) return [];
+  const { data: classes } = await db.from("classes").select("id, section").eq("department_id", dept.id);
+  const sectionOf = new Map((classes ?? []).map((c) => [c.id as string, c.section as string | null]));
+  if (!sectionOf.size) return [];
+  const { data } = await db
+    .from("students")
+    .select("roll_no, full_name, class_id, info_submitted_at")
+    .eq("status", "active")
+    .in("class_id", [...sectionOf.keys()])
+    .limit(2000);
+  return (data ?? [])
+    .map((r) => ({ roll: r.roll_no as string, name: r.full_name as string, section: sectionOf.get(r.class_id as string) ?? null, done: !!r.info_submitted_at }))
+    .sort((a, b) => a.roll.localeCompare(b.roll, undefined, { numeric: true }));
 }
 
 function failure(error: { code?: string; message: string }): InfoFormState {

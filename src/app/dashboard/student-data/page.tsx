@@ -26,15 +26,20 @@ interface Row {
   phone: string | null;
   cnic: string | null;
   info_submitted_at: string | null;
+  created_at: string;
   class_id: string;
 }
 
-type Show = "all" | "pending" | "submitted";
+type Show = "all" | "pending" | "submitted" | "check";
+
+/** Record created by the form itself (not on the imported class list) — usually a mistyped roll number. */
+const addedByForm = (r: { created_at: string; info_submitted_at: string | null }) =>
+  !!r.info_submitted_at && Math.abs(Date.parse(r.info_submitted_at) - Date.parse(r.created_at)) < 60_000;
 
 export default async function StudentDataPage({ searchParams }: { searchParams: Promise<{ dept?: string; show?: Show }> }) {
   const { supabase, profile } = await requireStaff();
   const sp = await searchParams;
-  const show: Show = sp.show === "pending" || sp.show === "submitted" ? sp.show : "all";
+  const show: Show = sp.show === "pending" || sp.show === "submitted" || sp.show === "check" ? sp.show : "all";
 
   const classes = (await getMyClasses(supabase, profile.role === "admin")).filter((c) => !c.department.is_locked);
   const classById = new Map(classes.map((c) => [c.id, c]));
@@ -45,7 +50,7 @@ export default async function StudentDataPage({ searchParams }: { searchParams: 
     rows = await fetchAll<Row>((a, b) =>
       supabase
         .from("students")
-        .select("id, roll_no, full_name, father_name, gender, email, phone, cnic, info_submitted_at, class_id")
+        .select("id, roll_no, full_name, father_name, gender, email, phone, cnic, info_submitted_at, created_at, class_id")
         .eq("status", "active")
         .order("roll_no")
         .range(a, b),
@@ -86,7 +91,10 @@ export default async function StudentDataPage({ searchParams }: { searchParams: 
   const inDept = dept ? rows.filter((r) => classById.get(r.class_id)!.department.code === dept) : rows;
   const done = inDept.filter((r) => r.info_submitted_at).length;
   const pending = inDept.length - done;
-  const visible = inDept.filter((r) => (show === "all" ? true : show === "submitted" ? !!r.info_submitted_at : !r.info_submitted_at));
+  const toCheck = inDept.filter(addedByForm).length;
+  const visible = inDept.filter((r) =>
+    show === "all" ? true : show === "submitted" ? !!r.info_submitted_at : show === "check" ? addedByForm(r) : !r.info_submitted_at,
+  );
 
   const href = (p: { dept?: string | null; show?: Show }) => {
     const q = new URLSearchParams();
@@ -171,6 +179,7 @@ export default async function StudentDataPage({ searchParams }: { searchParams: 
             ["all", `All (${inDept.length})`],
             ["pending", `Pending (${pending})`],
             ["submitted", `Submitted (${done})`],
+            ...(toCheck ? ([["check", `⚠ Not on class list (${toCheck})`]] as const) : []),
           ] as const
         ).map(([key, label]) => (
           <Link
@@ -209,6 +218,11 @@ export default async function StudentDataPage({ searchParams }: { searchParams: 
                       {r.father_name ? `s/o ${r.father_name} · ` : ""}
                       {shortClassName(c)}
                     </div>
+                    {addedByForm(r) && (
+                      <span className="mt-1 inline-flex items-center rounded-full bg-rose-50 px-2 py-0.5 text-[11px] font-semibold text-rose-700" title="Created by the form — probably a wrong roll number. Fix it with Edit or delete it.">
+                        ⚠ Not on class list
+                      </span>
+                    )}
                   </div>
                   {r.info_submitted_at ? (
                     <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-success/12 px-2 py-0.5 text-xs font-semibold text-success">
@@ -260,6 +274,11 @@ export default async function StudentDataPage({ searchParams }: { searchParams: 
                         {r.father_name ? `s/o ${r.father_name} · ` : ""}
                         {shortClassName(c)}
                       </div>
+                      {addedByForm(r) && (
+                      <span className="mt-1 inline-flex items-center rounded-full bg-rose-50 px-2 py-0.5 text-[11px] font-semibold text-rose-700" title="Created by the form — probably a wrong roll number. Fix it with Edit or delete it.">
+                        ⚠ Not on class list
+                      </span>
+                    )}
                     </td>
                     <td className="px-3 py-2.5 break-all">{r.email ?? <span className="text-muted-foreground">—</span>}</td>
                     <td className="px-3 py-2.5 font-mono text-xs whitespace-nowrap">{r.phone ?? <span className="text-muted-foreground">—</span>}</td>

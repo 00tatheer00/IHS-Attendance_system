@@ -1,13 +1,14 @@
 "use client";
-import { useActionState, useEffect, useMemo, useRef, useState } from "react";
+import { useActionState, useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
-import { AlarmClockOffIcon, ArrowRightIcon, CheckCircle2Icon, IdCardIcon, Loader2Icon, MailIcon, SendIcon, TriangleAlertIcon, UserRoundIcon } from "lucide-react";
+import { AlarmClockOffIcon, ArrowRightIcon, CheckCircle2Icon, IdCardIcon, Loader2Icon, MailIcon, SearchIcon, SendIcon, TriangleAlertIcon, UserCheckIcon, UserRoundIcon } from "lucide-react";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { NativeSelect } from "@/components/common/native-select";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { submitStudentInfo, type InfoFormState } from "@/features/student-info/actions";
+import { departmentList, lookupRoll, submitStudentInfo, type InfoFormState, type RollLookup } from "@/features/student-info/actions";
 import { normalizeRoll } from "@/features/student-info/roll";
-import { sectionForRoll } from "@/config/institute";
 import { deptTheme } from "@/lib/dept-theme";
 import { cn } from "@/lib/utils";
 import { useFormClosed } from "@/components/common/countdown";
@@ -61,7 +62,7 @@ function Step({ n, title, icon, children, className }: { n: number; title: strin
   );
 }
 
-export function StudentInfoForm({ departments, batches }: Props) {
+export function StudentInfoForm({ departments }: Props) {
   const [state, action, pending] = useActionState<InfoFormState, FormData>(submitStudentInfo, undefined);
   const [roll, setRoll] = useState("");
   const [gender, setGender] = useState(state?.values?.gender ?? "");
@@ -69,18 +70,30 @@ export function StudentInfoForm({ departments, batches }: Props) {
   const formRef = useRef<HTMLFormElement>(null);
   const closed = useFormClosed();
 
-  // Live preview of where the student will be placed
-  const placement = useMemo(() => {
-    const r = normalizeRoll(roll);
-    if (!r) return null;
-    const [code, intake] = r.split("-");
-    const dept = departments.find((d) => d.code === code);
-    const batch = batches.find((b) => b.intake_code === intake);
-    if (!dept) return { roll: r, error: `“${code}” is not a department code` };
-    if (dept.is_locked) return { roll: r, error: `${dept.name} is not taking this form yet` };
-    if (!batch) return { roll: r, error: `Batch “${intake}” not found` };
-    return { roll: r, code: dept.code, department: dept.name, section: dept.has_sections ? sectionForRoll(r) : null, batch: batch.name };
-  }, [roll, departments, batches]);
+  // Look the roll number up on the class list as the student types
+  const rollNorm = normalizeRoll(roll);
+  const [lookup, setLookup] = useState<RollLookup | null>(null);
+  const [confirmedRoll, setConfirmedRoll] = useState<string | null>(() => normalizeRoll(state?.values?.roll_no ?? ""));
+  const [finder, setFinder] = useState(false);
+  useEffect(() => {
+    if (!rollNorm) return;
+    let stale = false;
+    const t = setTimeout(async () => {
+      let r: RollLookup;
+      try {
+        r = await lookupRoll(rollNorm);
+      } catch {
+        r = { status: "error", roll: rollNorm };
+      }
+      if (!stale) setLookup(r);
+    }, 300);
+    return () => {
+      stale = true;
+      clearTimeout(t);
+    };
+  }, [rollNorm]);
+  const current = lookup && "roll" in lookup && lookup.roll === rollNorm ? lookup : null;
+  const confirmed = !!rollNorm && confirmedRoll === rollNorm && current?.status === "found";
 
   const countFilled = () => {
     if (!formRef.current) return;
@@ -135,44 +148,126 @@ export function StudentInfoForm({ departments, batches }: Props) {
         </div>
       </div>
 
-      <Step n={1} title="Roll number" icon={<IdCardIcon />}>
-        <Field id="roll_no" label="Your complete roll number" hint="e.g. CAR-F26-01" error={err("roll_no")}>
+      <Step n={1} title="Find yourself" icon={<IdCardIcon />}>
+        <Field id="roll_no" label="Your roll number" hint="Exactly as written on your ID card or class list" error={err("roll_no")}>
           <Input
             id="roll_no"
             name="roll_no"
             value={roll}
             onChange={(e) => setRoll(e.target.value.toUpperCase())}
-            placeholder="CAR-F26-01"
+            placeholder="DEPT-F26-00"
             autoComplete="off"
             autoCapitalize="characters"
-            enterKeyHint="next"
-            aria-invalid={!!err("roll_no") || !!placement?.error}
+            enterKeyHint="search"
+            aria-invalid={!!err("roll_no") || current?.status === "not_found"}
             className="h-12 rounded-xl font-mono text-lg tracking-wider uppercase"
             required
           />
         </Field>
-        {placement &&
-          (placement.error ? (
-            <p key={placement.error} className="anim-fade-up flex items-center gap-1.5 rounded-xl bg-destructive/8 px-3 py-2.5 text-sm font-medium text-destructive">
-              <TriangleAlertIcon className="size-4 shrink-0" /> {placement.error}
-            </p>
+
+        {rollNorm && !current && (
+          <p className="flex items-center gap-2 px-1 text-sm text-muted-foreground">
+            <Loader2Icon className="size-4 animate-spin" /> Looking you up…
+          </p>
+        )}
+
+        {current?.status === "found" &&
+          (confirmed ? (
+            <div key="ok" className={cn("anim-pop flex items-center gap-3 rounded-2xl px-4 py-3", deptTheme(current.code).soft)}>
+              <UserCheckIcon className="size-6 shrink-0" />
+              <div className="min-w-0 flex-1">
+                <div className="truncate font-semibold">{current.name}</div>
+                <div className="truncate text-xs font-medium opacity-80">
+                  BS {current.department}
+                  {current.section ? ` · Section ${current.section}` : ""} · {current.batch}
+                </div>
+              </div>
+              <button type="button" onClick={() => setConfirmedRoll(null)} className="shrink-0 text-xs font-semibold underline underline-offset-2">
+                Change
+              </button>
+            </div>
           ) : (
-            <div key={placement.roll} className={cn("anim-pop flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-semibold", deptTheme(placement.code!).soft)}>
-              <CheckCircle2Icon className="size-5 shrink-0" />
-              <span className="min-w-0">
-                BS {placement.department}
-                <span className="block text-xs font-medium opacity-80">
-                  {placement.section ? `Section ${placement.section} · ` : ""}
-                  {placement.batch}
-                </span>
-              </span>
+            <div key={current.roll} className="anim-pop overflow-hidden rounded-2xl border-2 border-primary/30">
+              <div className={cn("px-4 py-3", deptTheme(current.code).soft)}>
+                <p className="text-xs font-semibold tracking-wide uppercase opacity-80">Is this you?</p>
+                <p className="mt-0.5 text-lg font-bold">{current.name}</p>
+                <p className="text-sm font-medium opacity-90">
+                  BS {current.department}
+                  {current.section ? ` · Section ${current.section}` : ""} · {current.batch}
+                </p>
+              </div>
+              <div className="grid grid-cols-2 gap-2 bg-card p-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="h-11 rounded-xl"
+                  onClick={() => {
+                    setRoll("");
+                    document.getElementById("roll_no")?.focus();
+                  }}
+                >
+                  No, not me
+                </Button>
+                <Button
+                  type="button"
+                  className="h-11 rounded-xl"
+                  onClick={() => {
+                    setConfirmedRoll(current.roll);
+                    requestAnimationFrame(() => {
+                      countFilled();
+                      document.getElementById("full_name")?.scrollIntoView({ behavior: "smooth", block: "center" });
+                    });
+                  }}
+                >
+                  <CheckCircle2Icon /> Yes, that’s me
+                </Button>
+              </div>
             </div>
           ))}
+
+        {current?.status === "submitted" && (
+          <div key="sub" className="anim-fade-up rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-800">
+            <p className="font-semibold">{current.name} has already submitted the form.</p>
+            <p className="mt-0.5">If that’s not you, check your roll number. To change your details, tell your teacher.</p>
+          </div>
+        )}
+
+        {current?.status === "error" && (
+          <p key="err" className="anim-fade-up flex items-center gap-2 rounded-2xl bg-muted px-4 py-3 text-sm">
+            <TriangleAlertIcon className="size-4 shrink-0 text-amber-600" /> Couldn’t check right now. Check your internet and type the roll number again.
+          </p>
+        )}
+
+        {current?.status === "not_found" && (
+          <div key="nf" className="anim-shake rounded-2xl bg-destructive/8 px-4 py-3 text-sm text-destructive">
+            <p className="flex items-center gap-1.5 font-semibold">
+              <TriangleAlertIcon className="size-4 shrink-0" /> {current.roll} is not on the class list
+            </p>
+            <p className="mt-0.5 text-destructive/90">Check the department code and number on your ID card — or find your name below.</p>
+          </div>
+        )}
+
+        {!confirmed && (
+          <button type="button" onClick={() => setFinder(true)} className="flex w-full items-center justify-center gap-1.5 rounded-xl py-2 text-sm font-semibold text-primary hover:bg-primary/5">
+            <SearchIcon className="size-4" /> Forgot your roll number? Find your name
+          </button>
+        )}
+        <FindMyRoll
+          open={finder}
+          onOpenChange={setFinder}
+          departments={departments.filter((d) => !d.is_locked)}
+          onPick={(r) => {
+            setRoll(r);
+            setFinder(false);
+          }}
+        />
       </Step>
 
+      {confirmed && (
+        <>
       <Step n={2} title="Personal details" icon={<UserRoundIcon />}>
-        <Field id="full_name" label="Full name" error={err("full_name")}>
-          <Input id="full_name" name="full_name" defaultValue={val("full_name")} autoComplete="name" autoCapitalize="words" enterKeyHint="next" aria-invalid={!!err("full_name")} className="h-12 rounded-xl" required />
+        <Field id="full_name" label="Full name" hint="Correct the spelling if needed" error={err("full_name")}>
+          <Input id="full_name" name="full_name" defaultValue={val("full_name") || (current?.status === "found" ? current.name : "")} autoComplete="name" autoCapitalize="words" enterKeyHint="next" aria-invalid={!!err("full_name")} className="h-12 rounded-xl" required />
         </Field>
         <Field id="father_name" label="Father’s name" error={err("father_name")}>
           <Input id="father_name" name="father_name" defaultValue={val("father_name")} autoComplete="off" autoCapitalize="words" enterKeyHint="next" aria-invalid={!!err("father_name")} className="h-12 rounded-xl" required />
@@ -282,7 +377,102 @@ export function StudentInfoForm({ departments, batches }: Props) {
         )}
       </Button>
       <p className="px-4 text-center text-xs text-muted-foreground">You can submit this form only once. Please check your details before submitting.</p>
+        </>
+      )}
     </form>
+  );
+}
+
+/** Pick your department, search your name, tap it → fills in your roll number. */
+function FindMyRoll({
+  open,
+  onOpenChange,
+  departments,
+  onPick,
+}: {
+  open: boolean;
+  onOpenChange: (o: boolean) => void;
+  departments: { code: string; name: string }[];
+  onPick: (roll: string) => void;
+}) {
+  const [dept, setDept] = useState("");
+  const [q, setQ] = useState("");
+  const [list, setList] = useState<{ roll: string; name: string; section: string | null; done: boolean }[] | null>(null);
+  const [loading, start] = useTransition();
+  const query = q.trim().toLowerCase();
+  const shown = (list ?? []).filter((r) => !query || r.name.toLowerCase().includes(query) || r.roll.toLowerCase().includes(query));
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="flex max-h-[88dvh] flex-col sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Find your name</DialogTitle>
+          <DialogDescription>Choose your department, then tap your name.</DialogDescription>
+        </DialogHeader>
+        <NativeSelect
+          aria-label="Department"
+          value={dept}
+          className="[&_select]:h-11"
+          onChange={(e) => {
+            const code = e.target.value;
+            setDept(code);
+            setList(null);
+            if (code)
+              start(async () => {
+                setList(await departmentList(code));
+              });
+          }}
+        >
+          <option value="">Choose your department…</option>
+          {departments.map((d) => (
+            <option key={d.code} value={d.code}>
+              BS {d.name}
+            </option>
+          ))}
+        </NativeSelect>
+        {dept && (
+          <div className="relative">
+            <SearchIcon className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Type your name" className="h-11 rounded-xl pl-9" type="search" />
+          </div>
+        )}
+        <div className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1">
+          {loading && (
+            <p className="flex items-center gap-2 py-6 text-sm text-muted-foreground">
+              <Loader2Icon className="size-4 animate-spin" /> Loading the class list…
+            </p>
+          )}
+          {list && (
+            <ul className="divide-y rounded-2xl border">
+              {shown.map((r) => (
+                <li key={r.roll}>
+                  <button
+                    type="button"
+                    disabled={r.done}
+                    onClick={() => onPick(r.roll)}
+                    className="flex w-full items-center gap-3 px-3 py-3 text-left hover:bg-muted disabled:opacity-60"
+                  >
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-medium">{r.name}</span>
+                      <span className="font-mono text-xs text-muted-foreground">
+                        {r.roll}
+                        {r.section ? ` · Section ${r.section}` : ""}
+                      </span>
+                    </span>
+                    {r.done ? (
+                      <span className="text-xs font-semibold text-success">Submitted</span>
+                    ) : (
+                      <ArrowRightIcon className="size-4 text-muted-foreground" />
+                    )}
+                  </button>
+                </li>
+              ))}
+              {!shown.length && <li className="px-3 py-6 text-center text-sm text-muted-foreground">No name found. Ask your teacher.</li>}
+            </ul>
+          )}
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 
