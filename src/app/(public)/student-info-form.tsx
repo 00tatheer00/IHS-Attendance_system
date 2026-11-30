@@ -1,7 +1,7 @@
 "use client";
 import { useActionState, useMemo, useState } from "react";
 import Link from "next/link";
-import { CheckCircle2Icon, Loader2Icon, SendIcon, TriangleAlertIcon } from "lucide-react";
+import { CheckCircle2Icon, ClipboardCheckIcon, Loader2Icon, SendIcon, TriangleAlertIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -65,9 +65,14 @@ export function StudentInfoForm({ departments, batches }: Props) {
           <dd className="font-medium">{ok.batch}</dd>
         </dl>
         <p className="mt-6 text-xs text-muted-foreground">Your attendance reports will be sent to your email. If anything is wrong, tell your teacher.</p>
-        <Link href="/status" className="mt-4 text-sm font-medium text-primary hover:underline">
-          See your class list →
-        </Link>
+        <Button
+          size="lg"
+          className="mt-6 h-11 rounded-full px-5"
+          render={<Link href={`/status?dept=${ok.roll.split("-")[0]}${ok.section ? `&section=${ok.section}` : ""}&q=${ok.roll}`} />}
+          nativeButton={false}
+        >
+          <ClipboardCheckIcon /> Check your data
+        </Button>
       </div>
     );
   }

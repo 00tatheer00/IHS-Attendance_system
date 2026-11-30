@@ -3,8 +3,8 @@ import { useState } from "react";
 import { CheckCircle2Icon, ClockIcon, SearchIcon } from "lucide-react";
 import { Input } from "@/components/ui/input";
 
-export function StatusList({ rows }: { rows: { roll: string; name: string; done: boolean }[] }) {
-  const [q, setQ] = useState("");
+export function StatusList({ rows, initialQuery = "" }: { rows: { roll: string; name: string; done: boolean }[]; initialQuery?: string }) {
+  const [q, setQ] = useState(initialQuery);
   const query = q.trim().toLowerCase();
   const shown = query ? rows.filter((r) => r.roll.toLowerCase().includes(query) || r.name.toLowerCase().includes(query)) : rows;
   const done = rows.filter((r) => r.done).length;

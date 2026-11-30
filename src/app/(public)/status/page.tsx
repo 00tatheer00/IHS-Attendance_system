@@ -21,7 +21,7 @@ interface Row {
  * Public: students check whether their form has been received. Shows ONLY
  * roll number, name and submitted / pending — never email, phone or CNIC.
  */
-export default async function StatusPage({ searchParams }: { searchParams: Promise<{ dept?: string; section?: string }> }) {
+export default async function StatusPage({ searchParams }: { searchParams: Promise<{ dept?: string; section?: string; q?: string }> }) {
   const sp = await searchParams;
   const db = createAdminClient();
   let rows: Row[] = [];
@@ -95,7 +95,7 @@ export default async function StatusPage({ searchParams }: { searchParams: Promi
           ))}
         </div>
       )}
-      <StatusList rows={list} />
+      <StatusList rows={list} initialQuery={sp.q?.slice(0, 30) ?? ""} />
       <p className="text-center text-xs text-muted-foreground">
         Not received?{" "}
         <Link href="/" className="font-medium text-primary hover:underline">
