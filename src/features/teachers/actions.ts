@@ -1,7 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { assertStaff } from "@/lib/auth";
+import { assertStaff, isOwner } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/server";
 
 export type TeacherState = { error?: string; ok?: string } | undefined;
@@ -67,6 +67,7 @@ export async function removeTeacherAccess(teacherId: string): Promise<{ error?: 
 /** Gives a course to a teacher (only they — and the admin — can then take its attendance). */
 export async function assignCourseTeacher(offeringId: string, teacherId: string): Promise<{ error?: string }> {
   const { supabase } = await assertAdmin();
+  if (!(await isOwner())) return { error: "Only the system owner can assign classes." };
   const { error } = await supabase.from("course_offerings").update({ teacher_id: teacherId }).eq("id", offeringId);
   if (error) return { error: error.message };
   revalidatePath("/dashboard", "layout");

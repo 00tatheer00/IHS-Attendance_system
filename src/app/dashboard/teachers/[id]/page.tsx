@@ -2,12 +2,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { ArrowLeftIcon, BookOpenIcon, MailIcon, ShieldCheckIcon } from "lucide-react";
-import { requireStaff } from "@/lib/auth";
+import { isOwner, requireStaff } from "@/lib/auth";
 import { getOfferings } from "@/lib/queries";
 import { shortClassName } from "@/lib/format";
 import { deptTheme } from "@/lib/dept-theme";
 import { cn } from "@/lib/utils";
-import { TeacherAccountCard, TeacherProfileForm } from "./teacher-editor";
+import { CourseTeacherSelect } from "@/app/dashboard/courses/course-teacher-select";
+import { AddCourseSelect, TeacherAccountCard, TeacherProfileForm } from "./teacher-editor";
 
 export const metadata: Metadata = { title: "Teacher" };
 
@@ -16,9 +17,11 @@ export default async function TeacherPage({ params }: { params: Promise<{ id: st
   const { supabase, profile, userId } = await requireStaff();
   if (profile.role !== "admin") redirect("/dashboard");
 
-  const [{ data: teacher }, offerings] = await Promise.all([
+  const [{ data: teacher }, { data: teachers }, offerings, owner] = await Promise.all([
     supabase.from("teachers").select("id, full_name, email, user_id").eq("id", id).maybeSingle(),
+    supabase.from("teachers").select("id, full_name").order("full_name"),
     getOfferings(supabase),
+    isOwner(),
   ]);
   if (!teacher) notFound();
 
@@ -29,6 +32,7 @@ export default async function TeacherPage({ params }: { params: Promise<{ id: st
   const isSelf = teacher.user_id === userId;
 
   const courses = offerings.filter((o) => o.teacher.id === teacher.id);
+  const others = offerings.filter((o) => o.teacher.id !== teacher.id);
   const initials = teacher.full_name.split(" ").filter(Boolean).slice(0, 2).map((p: string) => p[0]).join("").toUpperCase();
 
   return (
@@ -75,6 +79,13 @@ export default async function TeacherPage({ params }: { params: Promise<{ id: st
             <h2 className="flex items-center gap-1.5 font-semibold">
               <BookOpenIcon className="size-4 text-muted-foreground" /> {courses.length} course{courses.length === 1 ? "" : "s"}
             </h2>
+            {owner && others.length > 0 && (
+              <AddCourseSelect
+                teacherId={teacher.id}
+                name={teacher.full_name}
+                courses={others.map((o) => ({ id: o.id, label: `${o.subject.code} · ${shortClassName(o.class)} — ${o.teacher.full_name}` }))}
+              />
+            )}
           </div>
           {courses.length ? (
             <ul className="divide-y">
@@ -86,11 +97,17 @@ export default async function TeacherPage({ params }: { params: Promise<{ id: st
                       {o.subject.name} · {shortClassName(o.class)}
                     </span>
                   </div>
+                  {owner && (
+                    <div className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
+                      Move to
+                      <CourseTeacherSelect offeringId={o.id} teacherId={teacher.id} teachers={teachers ?? []} />
+                    </div>
+                  )}
                 </li>
               ))}
             </ul>
           ) : (
-            <p className="text-sm text-muted-foreground">No courses — this person doesn’t teach any class.</p>
+            <p className="text-sm text-muted-foreground">{owner ? "No courses yet. Use “Give a course” to assign one." : "No courses — this person doesn’t teach any class."}</p>
           )}
         </section>
       </div>

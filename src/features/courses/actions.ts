@@ -2,7 +2,7 @@
 import { invalidatePublic } from "@/lib/public";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { assertStaff } from "@/lib/auth";
+import { assertStaff, isOwner } from "@/lib/auth";
 import { getMyDepartmentIds } from "@/lib/queries";
 
 const schema = z.object({
@@ -17,9 +17,9 @@ export async function createOfferings(input: z.infer<typeof schema>): Promise<{ 
   const parsed = schema.safeParse(input);
   if (!parsed.success) return { error: parsed.error.issues[0]?.message };
 
-  // Admin can create courses for any teacher; a teacher only for themselves
+  // The owner can create courses for any teacher; everyone else only for themselves
   let teacherId = parsed.data.teacher_id;
-  if (!teacherId || profile.role !== "admin") {
+  if (!teacherId || !(await isOwner())) {
     const { data: me } = await supabase.from("teachers").select("id").eq("user_id", userId).single();
     if (!me) return { error: "Your account is not linked to a teacher profile." };
     teacherId = me.id as string;
