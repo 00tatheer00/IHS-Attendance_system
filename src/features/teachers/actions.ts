@@ -72,3 +72,49 @@ export async function assignCourseTeacher(offeringId: string, teacherId: string)
   revalidatePath("/dashboard", "layout");
   return {};
 }
+
+// ---------- Teacher profile (admin) --------------------------------------
+
+const profileSchema = z.object({
+  full_name: z.string().trim().min(3, "Enter the teacher’s full name").max(120),
+  email: z.string().trim().toLowerCase().email("Enter a valid email"),
+});
+
+/** Updates a teacher's name and email (also their sign-in email when they have a login). */
+export async function updateTeacherProfile(teacherId: string, _: TeacherState, fd: FormData): Promise<TeacherState> {
+  await assertAdmin();
+  const parsed = profileSchema.safeParse(Object.fromEntries(fd));
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message };
+  const { full_name, email } = parsed.data;
+
+  const admin = createAdminClient();
+  const { data: t } = await admin.from("teachers").select("user_id, email").eq("id", teacherId).single();
+  if (!t) return { error: "Teacher not found." };
+
+  if (t.user_id) {
+    const changes: { email?: string; email_confirm?: boolean; user_metadata: { full_name: string } } = { user_metadata: { full_name } };
+    if (email !== (t.email ?? "").toLowerCase()) Object.assign(changes, { email, email_confirm: true });
+    const { error } = await admin.auth.admin.updateUserById(t.user_id, changes);
+    if (error) return { error: /already/i.test(error.message) ? "Another account already uses this email." : error.message };
+    const p = await admin.from("profiles").update({ full_name }).eq("id", t.user_id);
+    if (p.error) return { error: p.error.message };
+  }
+  const { error } = await admin.from("teachers").update({ full_name, email }).eq("id", teacherId);
+  if (error) return { error: error.message };
+
+  revalidatePath("/dashboard", "layout");
+  return { ok: "Profile saved." };
+}
+
+/** Makes a teacher an administrator, or back to a regular teacher. */
+export async function setTeacherRole(teacherId: string, role: "admin" | "teacher"): Promise<{ error?: string }> {
+  const { userId } = await assertAdmin();
+  const admin = createAdminClient();
+  const { data: t } = await admin.from("teachers").select("user_id").eq("id", teacherId).single();
+  if (!t?.user_id) return { error: "This teacher has no login." };
+  if (t.user_id === userId && role !== "admin") return { error: "You can’t remove your own admin rights." };
+  const { error } = await admin.from("profiles").update({ role }).eq("id", t.user_id);
+  if (error) return { error: error.message };
+  revalidatePath("/dashboard", "layout");
+  return {};
+}

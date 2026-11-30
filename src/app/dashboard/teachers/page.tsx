@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
-import { BookOpenIcon, MailIcon, ShieldCheckIcon } from "lucide-react";
+import { BookOpenIcon, ChevronRightIcon, MailIcon, ShieldCheckIcon } from "lucide-react";
 import { requireStaff } from "@/lib/auth";
 import { getOfferings } from "@/lib/queries";
 import { shortClassName } from "@/lib/format";
@@ -37,12 +38,13 @@ export default async function TeachersPage() {
           return (
             <div key={t.id} className="surface lift flex flex-col rounded-3xl p-4">
               <div className="flex items-start gap-3">
+                <Link href={`/dashboard/teachers/${t.id}`} className="group flex min-w-0 flex-1 items-start gap-3">
                 <div className={cn("flex size-11 shrink-0 items-center justify-center rounded-2xl text-sm font-bold text-white", role ? "bg-hero" : "bg-muted text-muted-foreground")}>
                   {initials}
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="truncate font-semibold">{t.full_name}</span>
+                    <span className="truncate font-semibold group-hover:underline">{t.full_name}</span>
                     {role === "admin" && (
                       <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-700">
                         <ShieldCheckIcon className="size-3" /> Admin
@@ -56,6 +58,8 @@ export default async function TeachersPage() {
                     </div>
                   )}
                 </div>
+                <ChevronRightIcon className="mt-3 size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
+                </Link>
                 {role && t.user_id !== userId && <TeacherActions teacherId={t.id} name={t.full_name} />}
               </div>
               <div className="mt-4 border-t pt-3">

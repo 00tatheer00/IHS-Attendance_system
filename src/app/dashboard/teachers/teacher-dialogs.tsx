@@ -92,7 +92,7 @@ export function AddTeacherDialog() {
   );
 }
 
-export function TeacherActions({ teacherId, name }: { teacherId: string; name: string }) {
+export function TeacherActions({ teacherId, name, inline = false }: { teacherId: string; name: string; inline?: boolean }) {
   const router = useRouter();
   const [resetOpen, setResetOpen] = useState(false);
   const [removeOpen, setRemoveOpen] = useState(false);
@@ -101,24 +101,41 @@ export function TeacherActions({ teacherId, name }: { teacherId: string; name: s
 
   return (
     <>
-      <DropdownMenu>
-        <DropdownMenuTrigger render={<Button variant="ghost" size="icon" aria-label={`Manage ${name}`} />}>
-          <MoreHorizontalIcon />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-48">
-          <DropdownMenuItem
+      {inline ? (
+        <>
+          <Button
+            variant="outline"
             onClick={() => {
               setPassword(generatePassword());
               setResetOpen(true);
             }}
           >
             <KeyRoundIcon /> Reset password
-          </DropdownMenuItem>
-          <DropdownMenuItem variant="destructive" onClick={() => setRemoveOpen(true)}>
+          </Button>
+          <Button variant="outline" className="text-destructive hover:text-destructive" onClick={() => setRemoveOpen(true)}>
             <UserMinusIcon /> Remove access
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
+          </Button>
+        </>
+      ) : (
+        <DropdownMenu>
+          <DropdownMenuTrigger render={<Button variant="ghost" size="icon" aria-label={`Manage ${name}`} />}>
+            <MoreHorizontalIcon />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-48">
+            <DropdownMenuItem
+              onClick={() => {
+                setPassword(generatePassword());
+                setResetOpen(true);
+              }}
+            >
+              <KeyRoundIcon /> Reset password
+            </DropdownMenuItem>
+            <DropdownMenuItem variant="destructive" onClick={() => setRemoveOpen(true)}>
+              <UserMinusIcon /> Remove access
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
 
       <Dialog open={resetOpen} onOpenChange={setResetOpen}>
         <DialogContent>
