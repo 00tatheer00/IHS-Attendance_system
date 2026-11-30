@@ -8,6 +8,7 @@ import { ClipboardCheckIcon, ClipboardPenIcon } from "lucide-react";
 import { PUBLIC_PORTAL } from "@/config/institute";
 import { createAdminClient } from "@/lib/supabase/server";
 import { StudentInfoForm } from "./student-info-form";
+import { FormCountdown } from "@/components/common/countdown";
 
 export const metadata: Metadata = { title: PUBLIC_PORTAL.enabled ? "Check your attendance" : "Student information form" };
 
@@ -81,6 +82,7 @@ async function StudentFormPage() {
           >
             <ClipboardCheckIcon className="size-4" /> Check if your data is received
           </Link>
+          <FormCountdown className="mt-4" />
         </div>
       </section>
       <StudentInfoForm departments={departments ?? []} batches={batches ?? []} />

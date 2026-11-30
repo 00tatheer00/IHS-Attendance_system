@@ -7,6 +7,7 @@ import { DepartmentCards } from "@/components/common/department-cards";
 import { deptTheme } from "@/lib/dept-theme";
 import { cn } from "@/lib/utils";
 import { StatusList } from "./status-list";
+import { FormCountdown } from "@/components/common/countdown";
 
 export const metadata: Metadata = { title: "Check your form status" };
 
@@ -119,6 +120,7 @@ function Header() {
         >
           <ClipboardPenIcon className="size-4" /> Fill in the form
         </Link>
+        <FormCountdown className="mt-4" />
       </div>
     </section>
   );

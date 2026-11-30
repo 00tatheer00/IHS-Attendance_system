@@ -243,6 +243,8 @@
 
 /* ---------- Form & success motion ---------- */
 @layer utilities {
+  .animate-pulse-slow { animation: pulse-slow 2s ease-in-out infinite; }
+  .anim-tick { display: inline-block; animation: tick 320ms cubic-bezier(.22,1.2,.36,1) both; }
   .anim-shake { animation: shake 420ms cubic-bezier(.36,.07,.19,.97) both; }
   .anim-pop { animation: pop 520ms cubic-bezier(.22,1.4,.36,1) both; }
   .anim-fade-up { animation: rise 460ms var(--ease-out) both; }
@@ -258,6 +260,21 @@
     opacity: 0;
     animation: burst 900ms 220ms cubic-bezier(.15,.7,.3,1) forwards;
   }
+}
+@keyframes wiggle {
+  0%, 100% { transform: rotate(0); }
+  15% { transform: rotate(-14deg); }
+  30% { transform: rotate(12deg); }
+  45% { transform: rotate(-8deg); }
+  60% { transform: rotate(0); }
+}
+@keyframes pulse-slow {
+  0%, 100% { box-shadow: 0 0 0 0 rgb(244 63 94 / 0); }
+  50% { box-shadow: 0 0 0 6px rgb(244 63 94 / 0.25); }
+}
+@keyframes tick {
+  from { opacity: 0; transform: translateY(-45%) scale(0.9); }
+  to { opacity: 1; transform: none; }
 }
 @keyframes shake {
   10%, 90% { transform: translateX(-1px); }
@@ -295,7 +312,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .shimmer::after, .page-enter, .stagger > *, .ring-fill, .anim-shake, .anim-pop, .anim-fade-up, .anim-ring { animation: none; }
+  .shimmer::after, .page-enter, .stagger > *, .ring-fill, .anim-shake, .anim-pop, .anim-fade-up, .anim-ring, .anim-tick, .animate-pulse-slow { animation: none; }
+  [class*="animate-[wiggle"] { animation: none !important; }
   .anim-draw { animation: none; stroke-dashoffset: 0; }
   .confetti { display: none; }
   .lift, .pressable { transition: none; }

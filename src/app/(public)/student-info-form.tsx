@@ -1,7 +1,7 @@
 "use client";
 import { useActionState, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowRightIcon, CheckCircle2Icon, IdCardIcon, Loader2Icon, MailIcon, SendIcon, TriangleAlertIcon, UserRoundIcon } from "lucide-react";
+import { AlarmClockOffIcon, ArrowRightIcon, CheckCircle2Icon, IdCardIcon, Loader2Icon, MailIcon, SendIcon, TriangleAlertIcon, UserRoundIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -10,6 +10,7 @@ import { normalizeRoll } from "@/features/student-info/roll";
 import { sectionForRoll } from "@/config/institute";
 import { deptTheme } from "@/lib/dept-theme";
 import { cn } from "@/lib/utils";
+import { useFormClosed } from "@/components/common/countdown";
 
 interface Props {
   departments: { code: string; name: string; has_sections: boolean; is_locked: boolean }[];
@@ -66,6 +67,7 @@ export function StudentInfoForm({ departments, batches }: Props) {
   const [gender, setGender] = useState(state?.values?.gender ?? "");
   const [filled, setFilled] = useState(0);
   const formRef = useRef<HTMLFormElement>(null);
+  const closed = useFormClosed();
 
   // Live preview of where the student will be placed
   const placement = useMemo(() => {
@@ -99,6 +101,7 @@ export function StudentInfoForm({ departments, batches }: Props) {
   }, [state]);
 
   if (state?.ok) return <Success ok={state.ok} />;
+  if (closed) return <FormClosed />;
 
   const err = (f: string) => (state?.field === f ? state.error : undefined);
   const val = (f: string) => state?.values?.[f] ?? "";
@@ -280,6 +283,21 @@ export function StudentInfoForm({ departments, batches }: Props) {
       </Button>
       <p className="px-4 text-center text-xs text-muted-foreground">You can submit this form only once. Please check your details before submitting.</p>
     </form>
+  );
+}
+
+function FormClosed() {
+  return (
+    <div className="surface anim-fade-up flex flex-col items-center rounded-3xl px-6 py-10 text-center">
+      <div className="flex size-16 items-center justify-center rounded-full bg-rose-50 text-rose-600">
+        <AlarmClockOffIcon className="size-8" />
+      </div>
+      <h2 className="mt-4 text-xl font-bold tracking-tight">The form is closed</h2>
+      <p className="mt-1 max-w-xs text-sm text-muted-foreground">The last time to submit has passed. If you haven’t submitted, please contact your teacher.</p>
+      <Button size="lg" nativeButton={false} render={<Link href="/status" />} variant="outline" className="mt-6 h-11 rounded-2xl">
+        Check if your data was received <ArrowRightIcon />
+      </Button>
+    </div>
   );
 }
 

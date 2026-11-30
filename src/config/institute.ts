@@ -41,6 +41,17 @@ export const TIMEZONE = "Asia/Karachi";
 export const QR_PREFIX = "IHS:";
 
 /**
+ * Last moment to submit the student information form (Pakistan time).
+ * After it the form closes and submissions are refused. Change the date to
+ * extend it, or set to null for no deadline.
+ */
+export const STUDENT_FORM_DEADLINE: string | null = "2026-12-01T12:00:00+05:00";
+
+export function studentFormOpen(now = Date.now()) {
+  return !STUDENT_FORM_DEADLINE || now < Date.parse(STUDENT_FORM_DEADLINE);
+}
+
+/**
  * Public student portal (no login): anyone can search students by name,
  * roll number or department and see their attendance.
  * `cardDownload`: allow downloading ID cards (with the attendance QR code)

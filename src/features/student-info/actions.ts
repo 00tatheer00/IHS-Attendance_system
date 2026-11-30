@@ -4,7 +4,7 @@ import { z } from "zod";
 import { assertStaff } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/server";
 import { ensureClasses, mirrorCourses } from "@/lib/class-placement";
-import { sectionForRoll } from "@/config/institute";
+import { sectionForRoll, studentFormOpen } from "@/config/institute";
 import { normalizeRoll } from "./roll";
 
 export type InfoFormState =
@@ -68,6 +68,7 @@ export async function submitStudentInfo(_: InfoFormState, fd: FormData): Promise
 }
 
 async function submit(fd: FormData): Promise<InfoFormState> {
+  if (!studentFormOpen()) return { error: "Sorry, the form is closed. The last time to submit has passed. Please contact your teacher." };
   // Hidden field only bots fill in: reject quietly, save nothing
   if (String(fd.get("website") ?? "").trim()) return { error: NOT_READY };
   const parsed = schema.safeParse(Object.fromEntries(fd));
