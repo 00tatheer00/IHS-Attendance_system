@@ -1,15 +1,21 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutGridIcon, LogInIcon, SearchIcon } from "lucide-react";
+import { ClipboardPenIcon, LayoutGridIcon, LogInIcon, SearchIcon } from "lucide-react";
+import { PUBLIC_PORTAL } from "@/config/institute";
 import { NavPending } from "@/components/layout/nav-pending";
 import { cn } from "@/lib/utils";
 
-const TABS = [
-  { href: "/", label: "Departments", icon: LayoutGridIcon, match: (p: string) => p === "/" || p.startsWith("/d/") },
-  { href: "/search", label: "Search", icon: SearchIcon, match: (p: string) => p.startsWith("/search") || p.startsWith("/s/") },
-  { href: "/login", label: "Teacher", icon: LogInIcon, match: (p: string) => p.startsWith("/login") },
-];
+const TABS = PUBLIC_PORTAL.enabled
+  ? [
+      { href: "/", label: "Departments", icon: LayoutGridIcon, match: (p: string) => p === "/" || p.startsWith("/d/") },
+      { href: "/search", label: "Search", icon: SearchIcon, match: (p: string) => p.startsWith("/search") || p.startsWith("/s/") },
+      { href: "/login", label: "Teacher", icon: LogInIcon, match: (p: string) => p.startsWith("/login") },
+    ]
+  : [
+      { href: "/", label: "Student form", icon: ClipboardPenIcon, match: (p: string) => p === "/" },
+      { href: "/login", label: "Teacher", icon: LogInIcon, match: (p: string) => p.startsWith("/login") },
+    ];
 
 export function PublicTabs({ variant }: { variant: "top" | "bottom" }) {
   const pathname = usePathname();
@@ -37,7 +43,7 @@ export function PublicTabs({ variant }: { variant: "top" | "bottom" }) {
 
   return (
     <nav className="glass fixed inset-x-0 bottom-0 z-30 border-t border-border/60 pb-safe md:hidden">
-      <div className="mx-auto grid max-w-md grid-cols-3 px-2 pt-1.5">
+      <div className={cn("mx-auto grid max-w-md px-2 pt-1.5", TABS.length === 3 ? "grid-cols-3" : "grid-cols-2")}>
         {TABS.map(({ href, label, icon: Icon, match }) => {
           const active = match(pathname);
           return (

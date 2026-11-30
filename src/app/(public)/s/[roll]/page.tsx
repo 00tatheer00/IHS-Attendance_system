@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { ArrowLeftIcon, CheckCircle2Icon, TriangleAlertIcon } from "lucide-react";
 import { getPublicStudent } from "@/lib/public";
 import { canMiss, classesNeeded } from "@/lib/portal";
@@ -23,6 +23,7 @@ export async function generateMetadata({ params }: { params: Promise<{ roll: str
 }
 
 export default async function PublicStudentPage({ params }: { params: Promise<{ roll: string }> }) {
+  if (!PUBLIC_PORTAL.enabled) redirect("/"); // student side is closed (see src/config/institute.ts)
   const { roll } = await params;
   const data = await getPublicStudent(roll);
   if (!data) notFound();

@@ -1,6 +1,7 @@
+import { PUBLIC_PORTAL } from "@/config/institute";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { ArrowLeftIcon, LockIcon } from "lucide-react";
 import { getPublicDepartment, searchStudents } from "@/lib/public";
 import { DepartmentStudentList } from "./department-student-list";
@@ -12,6 +13,7 @@ export async function generateMetadata({ params }: { params: Promise<{ code: str
 }
 
 export default async function PublicDepartmentPage({ params }: { params: Promise<{ code: string }> }) {
+  if (!PUBLIC_PORTAL.enabled) redirect("/"); // student side is closed (see src/config/institute.ts)
   const dept = await getPublicDepartment((await params).code);
   if (!dept) notFound();
   if (dept.is_locked) return <LockedDepartment name={dept.name} code={dept.code} />;

@@ -1,3 +1,5 @@
+import { redirect } from "next/navigation";
+import { PUBLIC_PORTAL } from "@/config/institute";
 import type { Metadata } from "next";
 import { SearchIcon } from "lucide-react";
 import { searchStudents } from "@/lib/public";
@@ -7,6 +9,7 @@ import { StudentResults } from "../student-results";
 export const metadata: Metadata = { title: "Search" };
 
 export default async function SearchPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
+  if (!PUBLIC_PORTAL.enabled) redirect("/"); // student side is closed (see src/config/institute.ts)
   const q = ((await searchParams).q ?? "").trim();
   const results = q.length >= 2 ? await searchStudents(q) : null;
 

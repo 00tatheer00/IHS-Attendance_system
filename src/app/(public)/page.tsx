@@ -4,10 +4,15 @@ import { SearchIcon, SparklesIcon } from "lucide-react";
 import { getPublicDepartmentCards } from "@/lib/public";
 import { DepartmentCards } from "@/components/common/department-cards";
 import { InstallPrompt } from "@/components/pwa/install-prompt";
+import { ClipboardPenIcon } from "lucide-react";
+import { PUBLIC_PORTAL } from "@/config/institute";
+import { createAdminClient } from "@/lib/supabase/server";
+import { StudentInfoForm } from "./student-info-form";
 
-export const metadata: Metadata = { title: "Check your attendance" };
+export const metadata: Metadata = { title: PUBLIC_PORTAL.enabled ? "Check your attendance" : "Student information form" };
 
 export default async function PublicHome() {
+  if (!PUBLIC_PORTAL.enabled) return <StudentFormPage />;
   const departments = await getPublicDepartmentCards();
   const total = departments.filter((d) => !d.locked).reduce((a, d) => a + d.count, 0);
 
@@ -49,6 +54,30 @@ export default async function PublicHome() {
       </section>
 
       <InstallPrompt />
+    </div>
+  );
+}
+
+/** Shown while the student side is closed: the one-time student information form. */
+async function StudentFormPage() {
+  const db = createAdminClient();
+  const [{ data: departments }, { data: batches }] = await Promise.all([
+    db.from("departments").select("code, name, has_sections, is_locked").order("name"),
+    db.from("batches").select("intake_code, name"),
+  ]);
+  return (
+    <div className="space-y-5">
+      <section className="bg-hero relative overflow-hidden rounded-[28px] p-6 text-white shadow-2xl shadow-indigo-950/25">
+        <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_right,rgb(255_255_255/0.04)_1px,transparent_1px),linear-gradient(to_bottom,rgb(255_255_255/0.04)_1px,transparent_1px)] bg-size-[22px_22px] [mask-image:radial-gradient(ellipse_at_top_right,black,transparent_70%)]" />
+        <div className="relative">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-xs font-medium ring-1 ring-white/15 backdrop-blur">
+            <ClipboardPenIcon className="size-3.5 text-amber-300" /> Takes 2 minutes
+          </span>
+          <h1 className="mt-3 text-2xl leading-tight font-bold tracking-tight sm:text-3xl">Student information form</h1>
+          <p className="mt-1 text-sm text-indigo-100/80">Fill in your details once. Your department is picked from your roll number.</p>
+        </div>
+      </section>
+      <StudentInfoForm departments={departments ?? []} batches={batches ?? []} />
     </div>
   );
 }

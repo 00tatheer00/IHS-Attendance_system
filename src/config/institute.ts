@@ -48,7 +48,11 @@ export const QR_PREFIX = "IHS:";
  * so watch the photo/name that pops up on the scanner.
  */
 export const PUBLIC_PORTAL = {
-  enabled: true,
+  /**
+   * false = the student side is closed: no public attendance pages and no
+   * student portal. The home page shows the student information form instead.
+   */
+  enabled: false,
   cardDownload: true,
 } as const;
 
