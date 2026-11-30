@@ -90,7 +90,7 @@ export function RemoveStudentButton({ studentId, name, roll, submitted }: { stud
             <span>
               <span className="block text-sm font-semibold text-destructive">Delete the student completely</span>
               <span className="block text-xs text-muted-foreground">
-                Removes them from the class list — for wrong entries. They can only fill in the form again after being added back.
+                Removes them and everything they typed. They can then fill in the form again from the start with the same roll number.
               </span>
             </span>
           </button>

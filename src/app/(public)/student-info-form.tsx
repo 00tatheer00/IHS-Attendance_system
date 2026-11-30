@@ -103,7 +103,7 @@ export function StudentInfoForm({ departments }: Props) {
     };
   }, [rollNorm]);
   const current = lookup && "roll" in lookup && lookup.roll === rollNorm ? lookup : null;
-  const confirmed = !!rollNorm && confirmedRoll === rollNorm && current?.status === "found";
+  const confirmed = !!rollNorm && confirmedRoll === rollNorm && (current?.status === "found" || current?.status === "reentry");
 
   const countFilled = () => {
     if (!formRef.current) return;
@@ -278,6 +278,61 @@ export function StudentInfoForm({ departments }: Props) {
                   }}
                 >
                   <CheckCircle2Icon /> Yes, that’s me
+                </Button>
+              </div>
+            </div>
+          ))}
+
+        {current?.status === "reentry" &&
+          (confirmed ? (
+            <div key="re-ok" className={cn("anim-pop flex items-center gap-3 rounded-2xl px-4 py-3", deptTheme(current.code).soft)}>
+              <UserCheckIcon className="size-6 shrink-0" />
+              <div className="min-w-0 flex-1">
+                <div className="truncate font-mono font-semibold">{current.roll}</div>
+                <div className="truncate text-xs font-medium opacity-80">
+                  BS {current.department}
+                  {current.section ? ` · Section ${current.section}` : ""} · {current.batch}
+                </div>
+              </div>
+              <button type="button" onClick={() => setConfirmedRoll(null)} className="shrink-0 text-xs font-semibold underline underline-offset-2">
+                Change
+              </button>
+            </div>
+          ) : (
+            <div key={`re-${current.roll}`} className="anim-pop overflow-hidden rounded-2xl border-2 border-primary/30">
+              <div className={cn("px-4 py-3", deptTheme(current.code).soft)}>
+                <p className="text-xs font-semibold tracking-wide uppercase opacity-80">Fill in the form again</p>
+                <p className="mt-0.5 font-mono text-lg font-bold">{current.roll}</p>
+                <p className="text-sm font-medium opacity-90">
+                  BS {current.department}
+                  {current.section ? ` · Section ${current.section}` : ""} · {current.batch}
+                </p>
+                <p className="mt-1 text-xs opacity-80">Your teacher reset your entry. Is this your roll number?</p>
+              </div>
+              <div className="grid grid-cols-2 gap-2 bg-card p-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="h-11 rounded-xl"
+                  onClick={() => {
+                    setRollNum("");
+                    document.getElementById("roll_no")?.focus();
+                  }}
+                >
+                  No
+                </Button>
+                <Button
+                  type="button"
+                  className="h-11 rounded-xl"
+                  onClick={() => {
+                    setConfirmedRoll(current.roll);
+                    requestAnimationFrame(() => {
+                      countFilled();
+                      document.getElementById("full_name")?.scrollIntoView({ behavior: "smooth", block: "center" });
+                    });
+                  }}
+                >
+                  <CheckCircle2Icon /> Yes, it’s mine
                 </Button>
               </div>
             </div>

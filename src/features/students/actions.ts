@@ -154,7 +154,7 @@ async function cleanupStudentFiles(rows: { user_id: string | null; photo_path: s
 /** Permanently deletes one student with their attendance, photo and portal login. */
 export async function deleteStudent(id: string): Promise<{ error?: string }> {
   const { supabase } = await assertStaff();
-  const { data: s, error: readErr } = await supabase.from("students").select("user_id, photo_path").eq("id", id).maybeSingle();
+  const { data: s, error: readErr } = await supabase.from("students").select("roll_no, class_id, user_id, photo_path").eq("id", id).maybeSingle();
   if (readErr) return { error: readErr.message };
   if (!s) return { error: "Student not found." };
   // Deleting a student also deletes their attendance, which only the owner may do
@@ -163,6 +163,11 @@ export async function deleteStudent(id: string): Promise<{ error?: string }> {
   const { error } = await supabase.from("students").delete().eq("id", id);
   if (error) return { error: error.message };
   await cleanupStudentFiles([s]);
+  // They may fill in the student form again: remember their roll number and class
+  const { error: reErr } = await createAdminClient()
+    .from("form_reentry")
+    .upsert({ roll_no: s.roll_no, class_id: s.class_id, deleted_at: new Date().toISOString() });
+  if (reErr) console.error("form_reentry:", reErr.message);
   revalidatePath("/dashboard", "layout");
   invalidatePublic();
   return {};

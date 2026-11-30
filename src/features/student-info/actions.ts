@@ -86,7 +86,33 @@ async function submit(fd: FormData): Promise<InfoFormState> {
     return { error: NOT_READY };
   }
   const existing = found as unknown as LookupRow | null;
-  if (!existing || existing.status !== "active" || existing.class.department.is_locked) {
+  if (!existing) {
+    // Deleted by staff so they can fill in the form again?
+    const re = await reentryFor(v.roll_no);
+    if (!re) return { error: `${v.roll_no} is not on the class list. Check the roll number on your ID card, or ask your teacher.`, field: "roll_no" };
+    const [byEmail, byCnic] = await Promise.all([
+      db.from("students").select("roll_no").ilike("email", v.email.replace(/[\\%_]/g, "\\$&")).limit(1),
+      db.from("students").select("roll_no").eq("cnic", v.cnic).limit(1),
+    ]);
+    if (byEmail.data?.length) return { error: `This email is already used by ${byEmail.data[0]!.roll_no}.`, field: "email" };
+    if (byCnic.data?.length) return { error: `This CNIC is already registered with ${byCnic.data[0]!.roll_no}.`, field: "cnic" };
+    const { error } = await db.from("students").insert({
+      roll_no: v.roll_no,
+      class_id: re.class_id,
+      full_name: v.full_name,
+      father_name: v.father_name,
+      gender: v.gender,
+      cnic: v.cnic,
+      phone: v.phone,
+      email: v.email,
+      info_submitted_at: new Date().toISOString(),
+    });
+    if (error) return failure(error);
+    await db.from("form_reentry").delete().eq("roll_no", v.roll_no);
+    revalidatePath("/dashboard", "layout");
+    return { ok: { name: v.full_name, roll: v.roll_no, department: re.department, section: re.section, batch: re.batch } };
+  }
+  if (existing.status !== "active" || existing.class.department.is_locked) {
     return { error: `${v.roll_no} is not on the class list. Check the roll number on your ID card, or ask your teacher.`, field: "roll_no" };
   }
   if (existing.info_submitted_at) {
@@ -169,8 +195,25 @@ function namesMatch(onList: string, typed: string) {
   return a.some((x) => b.some((y) => close(x, y)));
 }
 
+/** A student deleted by staff so they can fill in the form again: the class they were in. */
+async function reentryFor(roll: string) {
+  const { data, error } = await createAdminClient()
+    .from("form_reentry")
+    .select("class_id, class:classes(section, department:departments(code, name, is_locked), batch:batches(name))")
+    .eq("roll_no", roll)
+    .maybeSingle();
+  if (error) {
+    if (!/form_reentry/.test(error.message)) console.error("form_reentry:", error.message);
+    return null;
+  }
+  const r = data as unknown as { class_id: string; class: LookupRow["class"] | null } | null;
+  if (!r?.class || r.class.department.is_locked) return null;
+  return { class_id: r.class_id, code: r.class.department.code, department: r.class.department.name, section: r.class.section, batch: r.class.batch.name };
+}
+
 export type RollLookup =
   | { status: "found"; roll: string; name: string; code: string; department: string; section: string | null; batch: string }
+  | { status: "reentry"; roll: string; code: string; department: string; section: string | null; batch: string }
   | { status: "submitted"; roll: string; name: string }
   | { status: "not_found"; roll: string }
   | { status: "error"; roll: string }
@@ -186,7 +229,11 @@ export async function lookupRoll(input: string): Promise<RollLookup> {
     return { status: "error", roll };
   }
   const s = data as unknown as LookupRow | null;
-  if (!s || s.status !== "active" || s.class.department.is_locked) return { status: "not_found", roll };
+  if (!s) {
+    const re = await reentryFor(roll);
+    return re ? { status: "reentry", roll, code: re.code, department: re.department, section: re.section, batch: re.batch } : { status: "not_found", roll };
+  }
+  if (s.status !== "active" || s.class.department.is_locked) return { status: "not_found", roll };
   if (s.info_submitted_at) return { status: "submitted", roll, name: s.full_name };
   return {
     status: "found",

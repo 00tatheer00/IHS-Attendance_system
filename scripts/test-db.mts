@@ -183,4 +183,14 @@ await as(MGR, () => db.query(`update public.sessions set topic = 'Checked' where
 assert.equal((await as(ADMIN, () => db.query(`delete from public.sessions where id = $1 returning id`, [ses2!.id]))).rows.length, 1);
 console.log("✓ only the owner can delete classes held, attendance and courses");
 
+// --- form_reentry is server-only (no access for signed-in users)
+await db.query(`insert into public.form_reentry (roll_no, class_id) values ('CAR-F26-99', $1)`, [cls!.id]);
+for (const who of [ADMIN, T2, STU_USER]) {
+  await as(who, async () => {
+    assert.equal((await db.query(`select 1 from public.form_reentry`)).rows.length, 0);
+    await assert.rejects(db.query(`insert into public.form_reentry (roll_no, class_id) values ('CAR-F26-98', $1)`, [cls!.id]));
+  });
+}
+console.log("✓ form_reentry is only used by the server");
+
 console.log("\nAll database checks passed.");
