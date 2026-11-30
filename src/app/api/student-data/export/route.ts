@@ -1,10 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
-import ExcelJS from "exceljs";
 import { getViewer } from "@/lib/auth";
 import { fetchAll, getMyClasses } from "@/lib/queries";
-import { fmtDate, fmtTime, todayPK } from "@/lib/format";
-import { INSTITUTE } from "@/config/institute";
-import type { ClassRow } from "@/lib/types";
+import { todayPK } from "@/lib/format";
+import { buildStudentWorkbook, type ExcelGroup } from "@/lib/student-data-excel";
 
 interface Row {
   roll_no: string;
@@ -17,23 +15,6 @@ interface Row {
   info_submitted_at: string | null;
   class_id: string;
 }
-
-const BRAND = "FF2E1A8A";
-const COLUMNS = [
-  { header: "#", width: 5 },
-  { header: "Roll No", width: 15 },
-  { header: "Name", width: 28 },
-  { header: "Father Name", width: 26 },
-  { header: "Gender", width: 9 },
-  { header: "CNIC / B-Form", width: 17 },
-  { header: "Mobile", width: 14 },
-  { header: "Email", width: 32 },
-  { header: "Department", width: 20 },
-  { header: "Section", width: 9 },
-  { header: "Batch", width: 11 },
-  { header: "Form", width: 11 },
-  { header: "Submitted on", width: 22 },
-];
 
 /**
  * Student data as Excel. ?dept=CAR → that department (one sheet per section);
@@ -70,82 +51,20 @@ export async function GET(req: NextRequest) {
   }
   rows.sort((a, b) => a.roll_no.localeCompare(b.roll_no, undefined, { numeric: true }));
 
-  const wb = new ExcelJS.Workbook();
-  wb.creator = `${INSTITUTE.shortName} Attendance`;
-  const label = (c: ClassRow) => `${c.department.name}${c.section ? ` ${c.section}` : ""}`;
-
-  // Group rows: whole export → by department; one department → by section; one section → single sheet
-  const groupKey = (c: ClassRow) => (!deptCode ? c.department.code : c.section ?? "");
-  const groups = new Map<string, { title: string; rows: Row[] }>();
+  // Whole export → one sheet per department; one department → per section; one section → single sheet
+  const groups = new Map<string, ExcelGroup>();
   for (const r of rows) {
     const c = classById.get(r.class_id)!;
-    const k = groupKey(c);
-    const title = !deptCode ? c.department.name : section || !c.section ? label(c) : `Section ${c.section}`;
-    const g = groups.get(k) ?? { title, rows: [] };
-    g.rows.push(r);
-    groups.set(k, g);
+    const key = !deptCode ? c.department.code : (c.section ?? "");
+    const title = !deptCode || !c.section ? c.department.name : `${c.department.name} — Section ${c.section}`;
+    const g = groups.get(key) ?? { title, students: [] };
+    g.students.push({ ...r, department: c.department.name, section: c.section, batch: c.batch.name });
+    groups.set(key, g);
   }
-  const sortedGroups = [...groups.values()].sort((a, b) => a.title.localeCompare(b.title));
-
-  // Summary (whole institute or a department with several sections)
-  if (sortedGroups.length > 1 || !deptCode) {
-    const ws = wb.addWorksheet("Summary", { views: [{ state: "frozen", ySplit: 4 }] });
-    ws.columns = [{ width: 26 }, { width: 10 }, { width: 12 }, { width: 10 }, { width: 13 }];
-    ws.addRow([`${INSTITUTE.name} — Student data`]).font = { bold: true, size: 14, color: { argb: BRAND } };
-    ws.addRow([`${deptCode ? classes[0]!.department.name : "All departments"} · downloaded ${fmtDate(new Date())}`]).font = { color: { argb: "FF666666" } };
-    ws.addRow([]);
-    styleHeader(ws.addRow(["Class", "Students", "Submitted", "Pending", "Submitted %"]));
-    const perClass = new Map<string, { name: string; total: number; done: number }>();
-    for (const r of rows) {
-      const c = classById.get(r.class_id)!;
-      const e = perClass.get(c.id) ?? { name: label(c), total: 0, done: 0 };
-      e.total++;
-      if (r.info_submitted_at) e.done++;
-      perClass.set(c.id, e);
-    }
-    let total = 0;
-    let done = 0;
-    for (const e of [...perClass.values()].sort((a, b) => a.name.localeCompare(b.name))) {
-      ws.addRow([e.name, e.total, e.done, e.total - e.done, e.total ? Math.round((100 * e.done) / e.total) : 0]);
-      total += e.total;
-      done += e.done;
-    }
-    const t = ws.addRow(["Total", total, done, total - done, total ? Math.round((100 * done) / total) : 0]);
-    t.font = { bold: true };
-    t.eachCell((cell) => (cell.border = { top: { style: "thin" } }));
-  }
-
-  const used = new Set<string>(["Summary"]);
-  for (const g of sortedGroups) {
-    let name = g.title.replace(/[\\/?*[\]:]/g, " ").slice(0, 31);
-    for (let i = 2; used.has(name); i++) name = `${g.title.slice(0, 28)} ${i}`;
-    used.add(name);
-    const ws = wb.addWorksheet(name, { views: [{ state: "frozen", ySplit: 1 }] });
-    ws.columns = COLUMNS.map((c) => ({ width: c.width }));
-    styleHeader(ws.addRow(COLUMNS.map((c) => c.header)));
-    g.rows.forEach((r, i) => {
-      const c = classById.get(r.class_id)!;
-      const row = ws.addRow([
-        i + 1,
-        r.roll_no,
-        r.full_name,
-        r.father_name ?? "",
-        r.gender ? r.gender[0]!.toUpperCase() + r.gender.slice(1) : "",
-        r.cnic ?? "",
-        r.phone ?? "",
-        r.email ?? "",
-        c.department.name,
-        c.section ?? "",
-        c.batch.name,
-        r.info_submitted_at ? "Submitted" : "Pending",
-        r.info_submitted_at ? `${fmtDate(r.info_submitted_at)}, ${fmtTime(r.info_submitted_at)}` : "",
-      ]);
-      row.getCell(12).font = { bold: true, color: { argb: r.info_submitted_at ? "FF2E7D32" : "FFC62828" } };
-    });
-    ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: COLUMNS.length } };
-  }
-
-  const buf = await wb.xlsx.writeBuffer();
+  const list = [...groups.values()].sort((a, b) => a.title.localeCompare(b.title));
+  const deptName = deptCode ? classes[0]!.department.name : null;
+  const heading = !deptName ? "Student Data — All Departments" : section ? `${deptName} — Section ${section}` : `${deptName} — Student Data`;
+  const buf = await buildStudentWorkbook({ heading, groups: list, withSummary: !deptCode || list.length > 1 });
   const scope = deptCode ? `${deptCode}${section ? `-${section}` : ""}` : "all";
   return new NextResponse(new Uint8Array(buf), {
     headers: {
@@ -155,9 +74,3 @@ export async function GET(req: NextRequest) {
   });
 }
 
-function styleHeader(row: ExcelJS.Row) {
-  row.eachCell((c) => {
-    c.font = { bold: true, color: { argb: "FFFFFFFF" } };
-    c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: BRAND } };
-  });
-}
