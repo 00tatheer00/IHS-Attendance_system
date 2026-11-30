@@ -11,7 +11,7 @@ import { StatCard } from "@/components/common/stat-card";
 import { EmptyState } from "@/components/common/empty-state";
 import { ShareLink } from "@/components/common/share-link";
 import { ExcelLink } from "@/components/common/excel-link";
-import { AllowResubmitButton, CopyListButton } from "./student-data-actions";
+import { CopyListButton, RemoveStudentButton } from "./student-data-actions";
 import { EditStudentDialog } from "./edit-student-dialog";
 
 export const metadata: Metadata = { title: "Student data" };
@@ -242,7 +242,7 @@ export default async function StudentDataPage({ searchParams }: { searchParams: 
                 )}
                 <div className="mt-2 flex justify-end gap-1 border-t pt-2">
                   <EditStudentDialog student={r} />
-                  {r.info_submitted_at && <AllowResubmitButton studentId={r.id} name={r.full_name} />}
+                  <RemoveStudentButton studentId={r.id} name={r.full_name} roll={r.roll_no} submitted={!!r.info_submitted_at} />
                 </div>
               </li>
             );
@@ -295,7 +295,7 @@ export default async function StudentDataPage({ searchParams }: { searchParams: 
                     </td>
                     <td className="px-3 py-2.5 text-right whitespace-nowrap">
                       <EditStudentDialog student={r} />
-                      {r.info_submitted_at && <AllowResubmitButton studentId={r.id} name={r.full_name} />}
+                      <RemoveStudentButton studentId={r.id} name={r.full_name} roll={r.roll_no} submitted={!!r.info_submitted_at} />
                     </td>
                   </tr>
                 );

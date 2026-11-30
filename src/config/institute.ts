@@ -40,6 +40,9 @@ export const TIMEZONE = "Asia/Karachi";
 /** Prefix written into every QR code so foreign QR codes are ignored instantly. */
 export const QR_PREFIX = "IHS:";
 
+/** Intake code in every roll number the student form accepts (DEPT-F26-NN). */
+export const STUDENT_FORM_INTAKE = "F26";
+
 /**
  * Last moment to submit the student information form (Pakistan time).
  * After it the form closes and submissions are refused. Change the date to

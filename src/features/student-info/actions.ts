@@ -230,12 +230,20 @@ function failure(error: { code?: string; message: string }): InfoFormState {
   return { error: NOT_READY };
 }
 
-/** Staff: let a student fill the form again (e.g. they made a mistake). */
-export async function allowResubmit(studentId: string): Promise<{ error?: string }> {
+/**
+ * Staff: wipe what the student typed in the form (email, CNIC, mobile) so they
+ * fill it in again. The student stays on the class list with their attendance.
+ */
+export async function clearFormData(studentId: string): Promise<{ error?: string }> {
   const { supabase } = await assertStaff();
-  const { error } = await supabase.from("students").update({ info_submitted_at: null }).eq("id", studentId);
+  const { data, error } = await supabase
+    .from("students")
+    .update({ email: null, cnic: null, phone: null, info_submitted_at: null })
+    .eq("id", studentId)
+    .select("id");
   if (error) return { error: error.message };
-  revalidatePath("/dashboard/student-data");
+  if (!data?.length) return { error: "You can only change students in your own classes." };
+  revalidatePath("/dashboard", "layout");
   return {};
 }
 

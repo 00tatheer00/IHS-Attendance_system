@@ -1,7 +1,7 @@
 "use client";
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
-import { AlarmClockOffIcon, ArrowRightIcon, CheckCircle2Icon, IdCardIcon, Loader2Icon, MailIcon, SearchIcon, SendIcon, TriangleAlertIcon, UserCheckIcon, UserRoundIcon } from "lucide-react";
+import { AlarmClockOffIcon, ArrowRightIcon, CheckCircle2Icon, ChevronDownIcon, IdCardIcon, Loader2Icon, MailIcon, SearchIcon, SendIcon, TriangleAlertIcon, UserCheckIcon, UserRoundIcon } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { NativeSelect } from "@/components/common/native-select";
 import { Button } from "@/components/ui/button";
@@ -12,6 +12,7 @@ import { normalizeRoll } from "@/features/student-info/roll";
 import { deptTheme } from "@/lib/dept-theme";
 import { cn } from "@/lib/utils";
 import { useFormClosed } from "@/components/common/countdown";
+import { STUDENT_FORM_INTAKE } from "@/config/institute";
 
 interface Props {
   departments: { code: string; name: string; has_sections: boolean; is_locked: boolean }[];
@@ -64,7 +65,16 @@ function Step({ n, title, icon, children, className }: { n: number; title: strin
 
 export function StudentInfoForm({ departments }: Props) {
   const [state, action, pending] = useActionState<InfoFormState, FormData>(submitStudentInfo, undefined);
-  const [roll, setRoll] = useState("");
+  // Roll number = department (dropdown) + fixed intake + the number the student types
+  const [deptCode, setDeptCode] = useState(() => (state?.values?.roll_no ?? "").split("-")[0] ?? "");
+  const [rollNum, setRollNum] = useState(() => (state?.values?.roll_no ?? "").split("-")[2] ?? "");
+  const roll = deptCode && rollNum ? `${deptCode}-${STUDENT_FORM_INTAKE}-${rollNum}` : "";
+  const openDepts = departments.filter((d) => !d.is_locked);
+  const pickRoll = (r: string) => {
+    const [c, , n] = r.split("-");
+    setDeptCode(c ?? "");
+    setRollNum(n ?? "");
+  };
   const [gender, setGender] = useState(state?.values?.gender ?? "");
   const [filled, setFilled] = useState(0);
   const formRef = useRef<HTMLFormElement>(null);
@@ -149,21 +159,69 @@ export function StudentInfoForm({ departments }: Props) {
       </div>
 
       <Step n={1} title="Find yourself" icon={<IdCardIcon />}>
-        <Field id="roll_no" label="Your roll number" hint="Exactly as written on your ID card or class list" error={err("roll_no")}>
-          <Input
-            id="roll_no"
-            name="roll_no"
-            value={roll}
-            onChange={(e) => setRoll(e.target.value.toUpperCase())}
-            placeholder="DEPT-F26-00"
-            autoComplete="off"
-            autoCapitalize="characters"
-            enterKeyHint="search"
-            aria-invalid={!!err("roll_no") || current?.status === "not_found"}
-            className="h-12 rounded-xl font-mono text-lg tracking-wider uppercase"
-            required
-          />
+        <input type="hidden" name="roll_no" value={roll} />
+        <Field id="roll_no" label="Your roll number" hint="Choose your department, then type only your number" error={err("roll_no")}>
+          <div
+            className={cn(
+              "flex h-14 items-stretch overflow-hidden rounded-xl border bg-background shadow-xs transition-shadow focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/30",
+              (err("roll_no") || current?.status === "not_found") && "border-destructive ring-3 ring-destructive/20",
+            )}
+          >
+            {/* Department: a real <select> laid over a box that shows just the code */}
+            <label className="relative flex w-[30%] min-w-24 shrink-0 cursor-pointer items-center justify-between gap-1 border-r bg-muted/60 px-3">
+              <span className={cn("font-mono text-lg font-bold tracking-wider", !deptCode && "text-sm font-semibold tracking-normal text-muted-foreground")}>
+                {deptCode || "Dept"}
+              </span>
+              <ChevronDownIcon className="size-4 shrink-0 text-muted-foreground" />
+              <select
+                aria-label="Department"
+                value={deptCode}
+                onChange={(e) => {
+                  setDeptCode(e.target.value);
+                  setConfirmedRoll(null);
+                  if (e.target.value) requestAnimationFrame(() => document.getElementById("roll_no")?.focus());
+                }}
+                className="absolute inset-0 cursor-pointer opacity-0"
+              >
+                <option value="">Choose your department</option>
+                {openDepts.map((d) => (
+                  <option key={d.code} value={d.code}>
+                    {d.name} ({d.code})
+                  </option>
+                ))}
+              </select>
+            </label>
+            <span className="flex shrink-0 items-center pl-2.5 font-mono text-lg font-semibold tracking-wider whitespace-nowrap text-muted-foreground">
+              -{STUDENT_FORM_INTAKE}-
+            </span>
+            <input
+              id="roll_no"
+              value={rollNum}
+              onChange={(e) => {
+                setRollNum(e.target.value.replace(/\D/g, "").slice(0, 3));
+                setConfirmedRoll(null);
+              }}
+              onFocus={(e) => {
+                if (!deptCode) {
+                  e.currentTarget.blur();
+                  e.currentTarget.closest("div")?.querySelector("select")?.showPicker?.();
+                }
+              }}
+              inputMode="numeric"
+              pattern="[0-9]*"
+              placeholder="07"
+              autoComplete="off"
+              enterKeyHint="search"
+              aria-label="Roll number (digits only)"
+              className="w-full min-w-0 bg-transparent pr-3 font-mono text-lg font-semibold tracking-wider outline-none placeholder:text-muted-foreground/50"
+            />
+          </div>
         </Field>
+        {deptCode && (
+          <p className="-mt-2 px-1 text-xs text-muted-foreground">
+            {openDepts.find((d) => d.code === deptCode)?.name}: your roll number is <span className="font-mono font-semibold text-foreground">{deptCode}-{STUDENT_FORM_INTAKE}-{rollNum ? rollNum.padStart(2, "0") : "__"}</span>
+          </p>
+        )}
 
         {rollNorm && !current && (
           <p className="flex items-center gap-2 px-1 text-sm text-muted-foreground">
@@ -202,7 +260,7 @@ export function StudentInfoForm({ departments }: Props) {
                   variant="outline"
                   className="h-11 rounded-xl"
                   onClick={() => {
-                    setRoll("");
+                    setRollNum("");
                     document.getElementById("roll_no")?.focus();
                   }}
                 >
@@ -255,9 +313,9 @@ export function StudentInfoForm({ departments }: Props) {
         <FindMyRoll
           open={finder}
           onOpenChange={setFinder}
-          departments={departments.filter((d) => !d.is_locked)}
+          departments={openDepts}
           onPick={(r) => {
-            setRoll(r);
+            pickRoll(r);
             setFinder(false);
           }}
         />
