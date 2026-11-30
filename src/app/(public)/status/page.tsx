@@ -110,18 +110,20 @@ export default async function StatusPage({ searchParams }: { searchParams: Promi
 
 function Header() {
   return (
-    <section className="bg-hero relative overflow-hidden rounded-[28px] p-6 text-white shadow-2xl shadow-indigo-950/25">
-      <div className="relative">
-        <h1 className="text-2xl leading-tight font-bold tracking-tight">Has my form been received?</h1>
-        <p className="mt-1 text-sm text-indigo-100/80">Pick your department and find your roll number.</p>
-        <Link
-          href="/"
-          className="pressable mt-4 inline-flex h-9 items-center gap-1.5 rounded-full bg-white px-3.5 text-sm font-semibold text-indigo-950 shadow-sm hover:bg-white/90"
-        >
-          <ClipboardPenIcon className="size-4" /> Fill in the form
-        </Link>
-        <FormCountdown className="mt-4" />
-      </div>
-    </section>
+    <div>
+      <section className="bg-hero relative overflow-hidden rounded-[28px] p-6 pb-14 text-white shadow-2xl shadow-indigo-950/25">
+        <div className="relative">
+          <h1 className="text-2xl leading-tight font-bold tracking-tight">Has my form been received?</h1>
+          <p className="mt-1 text-sm text-indigo-100/80">Pick your department and find your roll number.</p>
+          <Link
+            href="/"
+            className="pressable mt-4 inline-flex h-9 items-center gap-1.5 rounded-full bg-white px-3.5 text-sm font-semibold text-indigo-950 shadow-sm hover:bg-white/90"
+          >
+            <ClipboardPenIcon className="size-4" /> Fill in the form
+          </Link>
+        </div>
+      </section>
+      <FormCountdown className="relative z-10 mx-2 -mt-10" />
+    </div>
   );
 }
