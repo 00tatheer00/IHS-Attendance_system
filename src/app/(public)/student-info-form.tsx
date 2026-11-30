@@ -103,7 +103,7 @@ export function StudentInfoForm({ departments }: Props) {
     };
   }, [rollNorm]);
   const current = lookup && "roll" in lookup && lookup.roll === rollNorm ? lookup : null;
-  const confirmed = !!rollNorm && confirmedRoll === rollNorm && (current?.status === "found" || current?.status === "reentry");
+  const confirmed = !!rollNorm && confirmedRoll === rollNorm && (current?.status === "found" || current?.status === "reentry" || current?.status === "new");
 
   const countFilled = () => {
     if (!formRef.current) return;
@@ -283,7 +283,7 @@ export function StudentInfoForm({ departments }: Props) {
             </div>
           ))}
 
-        {current?.status === "reentry" &&
+        {(current?.status === "reentry" || current?.status === "new") &&
           (confirmed ? (
             <div key="re-ok" className={cn("anim-pop flex items-center gap-3 rounded-2xl px-4 py-3", deptTheme(current.code).soft)}>
               <UserCheckIcon className="size-6 shrink-0" />
@@ -301,13 +301,19 @@ export function StudentInfoForm({ departments }: Props) {
           ) : (
             <div key={`re-${current.roll}`} className="anim-pop overflow-hidden rounded-2xl border-2 border-primary/30">
               <div className={cn("px-4 py-3", deptTheme(current.code).soft)}>
-                <p className="text-xs font-semibold tracking-wide uppercase opacity-80">Fill in the form again</p>
+                <p className="text-xs font-semibold tracking-wide uppercase opacity-80">
+                  {current.status === "new" ? "You’re not on the class list yet" : "Fill in the form again"}
+                </p>
                 <p className="mt-0.5 font-mono text-lg font-bold">{current.roll}</p>
                 <p className="text-sm font-medium opacity-90">
                   BS {current.department}
                   {current.section ? ` · Section ${current.section}` : ""} · {current.batch}
                 </p>
-                <p className="mt-1 text-xs opacity-80">Your teacher reset your entry. Is this your roll number?</p>
+                <p className="mt-1 text-xs opacity-80">
+                  {current.status === "new"
+                    ? "Check your department and number carefully — you will be added to this class."
+                    : "Your teacher reset your entry. Is this your roll number?"}
+                </p>
               </div>
               <div className="grid grid-cols-2 gap-2 bg-card p-2">
                 <Button
@@ -319,7 +325,7 @@ export function StudentInfoForm({ departments }: Props) {
                     document.getElementById("roll_no")?.focus();
                   }}
                 >
-                  No
+                  {current.status === "new" ? "Change number" : "No"}
                 </Button>
                 <Button
                   type="button"
@@ -332,7 +338,7 @@ export function StudentInfoForm({ departments }: Props) {
                     });
                   }}
                 >
-                  <CheckCircle2Icon /> Yes, it’s mine
+                  <CheckCircle2Icon /> {current.status === "new" ? "Add me" : "Yes, it’s mine"}
                 </Button>
               </div>
             </div>
@@ -354,9 +360,9 @@ export function StudentInfoForm({ departments }: Props) {
         {current?.status === "not_found" && (
           <div key="nf" className="anim-shake rounded-2xl bg-destructive/8 px-4 py-3 text-sm text-destructive">
             <p className="flex items-center gap-1.5 font-semibold">
-              <TriangleAlertIcon className="size-4 shrink-0" /> {current.roll} is not on the class list
+              <TriangleAlertIcon className="size-4 shrink-0" /> {current.roll} can’t be used
             </p>
-            <p className="mt-0.5 text-destructive/90">Check the department code and number on your ID card — or find your name below.</p>
+            <p className="mt-0.5 text-destructive/90">This department or batch isn’t taking the form. Check your roll number, or ask your teacher.</p>
           </div>
         )}
 
