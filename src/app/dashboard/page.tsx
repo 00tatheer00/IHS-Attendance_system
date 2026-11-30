@@ -12,6 +12,7 @@ import { LinkButton } from "@/components/common/link-button";
 import { percentTone } from "@/components/attendance/status-badge";
 import { StartSessionForm } from "./sessions/start-session-form";
 import { ShareLink } from "@/components/common/share-link";
+import { AddStudentDialog } from "./students/add-student-dialog";
 
 export const metadata: Metadata = { title: "Home" };
 
@@ -23,7 +24,8 @@ function greeting() {
 export default async function DashboardHome() {
   const { supabase, profile } = await requireStaff();
   const week = resolvePeriod("week");
-  const [offerings, classSizes, sessions, { data: risk }] = await Promise.all([
+  const isAdmin = profile.role === "admin";
+  const [offerings, classSizes, sessions, { data: risk }, { data: batches }, { data: departments }] = await Promise.all([
     getOfferings(supabase, { activeOnly: true }),
     getClassSizes(supabase),
     getSessions(supabase, { from: week.from!, limit: 200 }),
@@ -34,7 +36,10 @@ export default async function DashboardHome() {
       .gte("total", 3)
       .order("percentage")
       .limit(8),
+    isAdmin ? supabase.from("batches").select("id, name, session_label").order("created_at", { ascending: false }) : { data: null },
+    isAdmin ? supabase.from("departments").select("code, name, is_locked, has_sections").order("code") : { data: null },
   ]);
+  const addStudent = isAdmin && batches?.length && departments?.length ? <AddStudentDialog big batches={batches} departments={departments} /> : null;
 
   const firstName = profile.full_name.split(" ")[0];
   const totalStudents = [...classSizes.values()].reduce((a, b) => a + b, 0);
@@ -53,6 +58,7 @@ export default async function DashboardHome() {
       <>
         <h1 className="text-2xl font-semibold tracking-tight">{greeting()}, {firstName}</h1>
         <p className="mt-1 text-sm text-muted-foreground">Let’s get your classes ready. It takes about five minutes.</p>
+        <div className="mt-5">{addStudent}</div>
         <ol className="mt-6 space-y-3">
           <Step n={1} done={totalStudents > 0} title="Import your students" text="Upload the class list (Excel or PDF). You’ll review it before saving." href="/dashboard/import" icon={<UploadIcon />} />
           <Step n={2} done={offerings.length > 0} title="Add ICT to your classes" text="Pick the classes you teach; students are enrolled automatically." href="/dashboard/courses" icon={<BookOpenIcon />} />
@@ -81,6 +87,8 @@ export default async function DashboardHome() {
           </div>
         </div>
       </section>
+
+      {addStudent}
 
       {open.map((s) => (
         <Link key={s.id} href={`/scan/${s.id}`} className="lift mb-4 flex items-center gap-3 rounded-2xl border border-emerald-200 bg-linear-to-r from-emerald-50 to-white p-4">
