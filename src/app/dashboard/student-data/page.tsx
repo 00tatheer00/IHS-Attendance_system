@@ -12,6 +12,7 @@ import { EmptyState } from "@/components/common/empty-state";
 import { ShareLink } from "@/components/common/share-link";
 import { ExcelLink } from "@/components/common/excel-link";
 import { CopyListButton, RemoveStudentButton } from "./student-data-actions";
+import { WhatsAppPendingButton, type PendingGroup } from "./whatsapp-pending";
 import { EditStudentDialog } from "./edit-student-dialog";
 
 export const metadata: Metadata = { title: "Student data" };
@@ -107,6 +108,20 @@ export default async function StudentDataPage({ searchParams }: { searchParams: 
   };
 
   const pendingList = inDept.filter((r) => !r.info_submitted_at).map((r) => `${r.roll_no}  ${r.full_name}`).join("\n");
+  // Pending students grouped by department / section for the WhatsApp message
+  const pendingGroups: PendingGroup[] = [];
+  {
+    const byKey = new Map<string, PendingGroup>();
+    for (const r of inDept.filter((x) => !x.info_submitted_at)) {
+      const c = classById.get(r.class_id)!;
+      const title = `BS ${c.department.name}${c.section ? ` — Section ${c.section}` : ""}`;
+      const g = byKey.get(title) ?? { title, students: [] };
+      g.students.push({ roll: r.roll_no, name: r.full_name });
+      byKey.set(title, g);
+    }
+    pendingGroups.push(...[...byKey.values()].sort((a, b) => a.title.localeCompare(b.title)));
+  }
+  const whatsappHeading = dept ? `BS ${depts.get(dept)!.name}` : "IHS";
   const emailList = inDept.filter((r) => r.info_submitted_at && r.email).map((r) => r.email).join(", ");
 
   return (
@@ -116,6 +131,7 @@ export default async function StudentDataPage({ searchParams }: { searchParams: 
         description="Students fill in the form on the website’s home page. See who has submitted and who hasn’t."
         actions={
           <>
+            {pending > 0 && <WhatsAppPendingButton groups={pendingGroups} heading={whatsappHeading} />}
             {pending > 0 && <CopyListButton text={pendingList} label="Copy pending list" />}
             {emailList && <CopyListButton text={emailList} label="Copy emails" />}
             <ExcelLink label="Excel — all students" />
@@ -170,6 +186,13 @@ export default async function StudentDataPage({ searchParams }: { searchParams: 
           <ExcelLink dept={dept} size="sm" label={sectionsOf(dept).length > 1 ? "Excel — whole department" : "Download Excel"} />
           {sectionsOf(dept).length > 1 &&
             sectionsOf(dept).map((s) => <ExcelLink key={s} dept={dept} section={s} size="sm" label={`Section ${s}`} />)}
+          {sectionsOf(dept).length > 1 &&
+            sectionsOf(dept).map((s) => {
+              const groups = pendingGroups.filter((g) => g.title.endsWith(`Section ${s}`));
+              return groups.length ? (
+                <WhatsAppPendingButton key={`wa-${s}`} size="sm" groups={groups} heading={groups[0]!.title} label={`WhatsApp Section ${s}`} />
+              ) : null;
+            })}
         </div>
       )}
 
