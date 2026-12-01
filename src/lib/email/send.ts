@@ -17,7 +17,7 @@ interface StudentRow {
 }
 
 /** Attendance reports for every active student with an email (optionally one department / section). */
-export async function loadReports(db: SupabaseClient, filter: { dept?: string | null; section?: string | null } = {}): Promise<StudentReport[]> {
+export async function loadReports(db: SupabaseClient, filter: { dept?: string | null; section?: string | null; roll?: string | null } = {}): Promise<StudentReport[]> {
   const students = (
     await fetchAll<StudentRow>((a, b) =>
       db
@@ -25,6 +25,7 @@ export async function loadReports(db: SupabaseClient, filter: { dept?: string | 
         .select("id, roll_no, full_name, email, class:classes(section, department:departments(code, name, is_locked), batch:batches(name))")
         .eq("status", "active")
         .not("email", "is", null)
+        .match(filter.roll ? { roll_no: filter.roll } : {})
         .range(a, b) as unknown as PromiseLike<{ data: StudentRow[] | null; error: unknown }>,
     )
   ).filter(
@@ -112,7 +113,7 @@ export interface SendResult {
  */
 export async function sendAttendanceEmails(
   db: SupabaseClient,
-  opts: { kind: EmailKind; dept?: string | null; section?: string | null; onlyLow?: boolean },
+  opts: { kind: EmailKind; dept?: string | null; section?: string | null; roll?: string | null; onlyLow?: boolean },
 ): Promise<SendResult> {
   const empty: SendResult = { sent: 0, failed: 0, skipped: 0, waiting: 0, errors: [] };
   if (!emailConfig().ready) return { ...empty, error: "Email is not set up yet. Add BREVO_API_KEY and EMAIL_FROM_ADDRESS in Vercel." };
@@ -135,7 +136,8 @@ export async function sendAttendanceEmails(
     if (error) return { ...empty, error: /email_log/.test(error.message) ? "Run the email database update (email_log) in Supabase first." : error.message };
     for (const r of data ?? []) recent.add(r.student_id as string);
   }
-  const due = reports.filter((r) => !recent.has(r.studentId));
+  // A single student (test / resend) is always sent, even if emailed today
+  const due = opts.roll ? reports : reports.filter((r) => !recent.has(r.studentId));
   const room = Math.max(0, EMAIL_DAILY_LIMIT - (await sentToday(db)));
   const batch = due.slice(0, room);
 

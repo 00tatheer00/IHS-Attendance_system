@@ -1,7 +1,8 @@
 "use client";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2Icon, MailWarningIcon, SendIcon } from "lucide-react";
+import { Loader2Icon, MailWarningIcon, SendIcon, UserIcon } from "lucide-react";
+import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -19,7 +20,21 @@ export function SendEmailsPanel({ ready, departments, lowCount, total }: { ready
   const [dept, setDept] = useState("");
   const [section, setSection] = useState("");
   const [pending, start] = useTransition();
-  const [busy, setBusy] = useState<"report" | "warning" | null>(null);
+  const [busy, setBusy] = useState<"report" | "warning" | "one" | null>(null);
+  const [roll, setRoll] = useState("");
+
+  const sendOne = () => {
+    if (!roll.trim()) return;
+    setBusy("one");
+    start(async () => {
+      const r = await sendEmailsNow({ kind: "report", roll });
+      setBusy(null);
+      if (r.error) return void toast.error(r.error);
+      if (r.failed) return void toast.error(`Not sent: ${r.errors[0] ?? "unknown error"}`, { duration: 10000 });
+      toast.success(`Report emailed to ${roll.toUpperCase()}`, { description: "Check the inbox (and the Spam folder)." });
+      router.refresh();
+    });
+  };
   const sections = departments.find((d) => d.code === dept)?.sections ?? [];
   const scope = dept ? `${departments.find((d) => d.code === dept)?.name}${section ? ` Section ${section}` : ""}` : "all departments";
 
@@ -89,6 +104,24 @@ export function SendEmailsPanel({ ready, departments, lowCount, total }: { ready
         </Button>
       </div>
       {pending && <p className="mt-3 text-xs text-muted-foreground">Sending… this can take up to a minute. Keep this page open.</p>}
+
+      <div className="mt-5 border-t pt-4">
+        <Label htmlFor="em-roll">Send to one student (test or resend)</Label>
+        <div className="mt-1.5 flex gap-2">
+          <Input
+            id="em-roll"
+            value={roll}
+            onChange={(e) => setRoll(e.target.value.toUpperCase())}
+            onKeyDown={(e) => e.key === "Enter" && sendOne()}
+            placeholder="CAR-F26-201"
+            className="h-11 font-mono uppercase"
+          />
+          <Button variant="outline" className="h-11 shrink-0 rounded-xl" disabled={!ready || pending || !roll.trim()} onClick={sendOne}>
+            {busy === "one" ? <Loader2Icon className="animate-spin" /> : <UserIcon />} Send
+          </Button>
+        </div>
+        <p className="mt-1.5 text-xs text-muted-foreground">Only this student gets their report — nobody else is emailed.</p>
+      </div>
     </section>
   );
 }
