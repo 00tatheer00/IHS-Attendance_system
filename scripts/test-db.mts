@@ -193,4 +193,11 @@ for (const who of [ADMIN, T2, STU_USER]) {
 }
 console.log("✓ form_reentry is only used by the server");
 
+// --- email_log: staff can read it, nobody signed in can write it, students can't see it
+await db.query(`insert into public.email_log (student_id, email, kind, status) select id, 'x@y.z', 'report', 'sent' from public.students limit 1`);
+assert.equal((await as(ADMIN, () => db.query(`select 1 from public.email_log`))).rows.length, 1);
+assert.equal((await as(STU_USER, () => db.query(`select 1 from public.email_log`))).rows.length, 0);
+await as(ADMIN, () => assert.rejects(db.query(`insert into public.email_log (email, kind, status) values ('a@b.c', 'report', 'sent')`)));
+console.log("✓ email_log: staff read only, written by the server");
+
 console.log("\nAll database checks passed.");

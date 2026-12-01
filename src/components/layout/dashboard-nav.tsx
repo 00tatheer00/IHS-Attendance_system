@@ -7,6 +7,7 @@ import {
   BookOpenIcon,
   CalendarCheckIcon,
   ClipboardListIcon,
+  MailIcon,
   ContactRoundIcon,
   GlobeIcon,
   HomeIcon,
@@ -34,6 +35,7 @@ const NAV = [
   { href: "/dashboard/import", label: "Import", icon: UploadIcon, color: "text-rose-500" },
   { href: "/dashboard/courses", label: "Courses", icon: BookOpenIcon, color: "text-violet-500" },
   { href: "/dashboard/teachers", label: "Teachers", icon: GraduationCapIcon, color: "text-teal-500", adminOnly: true },
+  { href: "/dashboard/emails", label: "Emails", icon: MailIcon, color: "text-blue-500", adminOnly: true },
   { href: "/dashboard/settings", label: "Settings", icon: SettingsIcon, color: "text-slate-500" },
 ] as const;
 
