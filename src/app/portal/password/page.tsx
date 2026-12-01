@@ -9,12 +9,13 @@ export default async function PasswordPage() {
   const first = profile.must_change_password;
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="text-xl font-semibold tracking-tight">{first ? "Choose your own password" : "Change password"}</h1>
-        <p className="text-sm text-muted-foreground">
+      <div className="bg-hero relative overflow-hidden rounded-[28px] p-5 text-white shadow-xl shadow-indigo-950/20">
+        <div className="pointer-events-none absolute -top-16 -right-10 size-48 rounded-full bg-white/15 blur-3xl" />
+        <h1 className="relative text-xl font-bold tracking-tight">{first ? "Welcome! Choose your password" : "Change password"}</h1>
+        <p className="relative mt-1 text-sm text-indigo-100/85">
           {first
-            ? "For your security, replace the CNIC-based password before continuing."
-            : "Use at least 8 characters."}
+            ? "The password in your email was temporary. Pick your own — at least 8 characters — to continue."
+            : "Use at least 8 characters that only you know."}
         </p>
       </div>
       <PasswordForm />

@@ -16,11 +16,14 @@ const NAV = [
 
 export function PortalHeader({ name }: { name: string }) {
   return (
-    <header className="sticky top-0 z-30 border-b bg-background/85 pt-[env(safe-area-inset-top)] backdrop-blur">
+    <header className="glass sticky top-0 z-30 border-b border-border/60 pt-[env(safe-area-inset-top)]">
       <div className="mx-auto flex h-14 max-w-lg items-center justify-between px-4">
-        <Link href="/portal" className="flex items-center gap-2">
-          <BrandMark size={30} />
-          <span className="text-sm font-semibold">IHS Attendance</span>
+        <Link href="/portal" className="flex min-w-0 items-center gap-2.5">
+          <BrandMark size={34} className="rounded-xl shadow-sm ring-1 ring-border" />
+          <span className="min-w-0 leading-tight">
+            <span className="text-gradient-brand block truncate text-[15px] font-bold">IHS Attendance</span>
+            <span className="block truncate text-[11px] text-muted-foreground">Student portal</span>
+          </span>
         </Link>
         <DropdownMenu>
           <DropdownMenuTrigger className="flex size-9 items-center justify-center rounded-full bg-brand-soft text-sm font-semibold text-brand" aria-label="Account">
@@ -52,14 +55,21 @@ export function PortalHeader({ name }: { name: string }) {
 export function PortalNav() {
   const pathname = usePathname();
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-30 border-t bg-background/95 pb-safe pt-1.5 backdrop-blur">
-      <div className="mx-auto grid max-w-lg grid-cols-3">
+    <nav className="glass fixed inset-x-0 bottom-0 z-30 border-t border-border/60 pb-safe pt-1.5">
+      <div className="mx-auto grid max-w-md grid-cols-3 px-2">
         {NAV.map(({ href, label, icon: Icon }) => {
           const active = href === "/portal" ? pathname === href : pathname.startsWith(href);
           return (
-            <Link key={href} href={href} className={cn("flex flex-col items-center gap-0.5 py-1 text-[11px] font-medium", active ? "text-brand" : "text-muted-foreground")}>
-              <Icon className="size-5" />
-              {label}
+            <Link key={href} href={href} className="group flex flex-col items-center gap-0.5 py-1 active:scale-95">
+              <span
+                className={cn(
+                  "flex h-8 w-16 items-center justify-center rounded-full transition-all duration-300",
+                  active ? "bg-indigo-100 text-indigo-700" : "text-muted-foreground",
+                )}
+              >
+                <Icon className="size-5" />
+              </span>
+              <span className={cn("text-[11px] transition-colors", active ? "font-semibold text-indigo-700" : "font-medium text-muted-foreground")}>{label}</span>
             </Link>
           );
         })}

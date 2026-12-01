@@ -1,7 +1,7 @@
 "use client";
 import { useActionState, useState } from "react";
 import Link from "next/link";
-import { ArrowLeftIcon, ArrowRightIcon, CheckCircle2Icon, Loader2Icon, MailIcon } from "lucide-react";
+import { ArrowLeftIcon, ArrowRightIcon, CheckCircle2Icon, EyeIcon, EyeOffIcon, LockIcon, Loader2Icon, LogInIcon, MailIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -10,16 +10,20 @@ import { forgotPassword, signIn } from "@/features/auth/actions";
 export function LoginForm() {
   const [state, action, pending] = useActionState(signIn, undefined);
   const [forgot, setForgot] = useState(false);
+  const [show, setShow] = useState(false);
 
   if (forgot) return <ForgotPassword onBack={() => setForgot(false)} />;
 
   return (
     <div className="space-y-4">
-      <form action={action} className="surface space-y-4 rounded-2xl p-5 shadow-sm">
+      <form action={action} className="space-y-4">
         <input type="hidden" name="mode" value="teacher" />
         <div className="space-y-1.5">
           <Label htmlFor="email">Email</Label>
-          <Input id="email" name="email" type="email" inputMode="email" autoCapitalize="none" autoComplete="username" className="h-11" required />
+          <div className="relative">
+            <MailIcon className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input id="email" name="email" type="email" inputMode="email" autoCapitalize="none" autoComplete="username" placeholder="you@example.com" className="h-12 rounded-xl pl-10" required />
+          </div>
         </div>
         <div className="space-y-1.5">
           <div className="flex items-center justify-between">
@@ -28,21 +32,32 @@ export function LoginForm() {
               Forgot password?
             </button>
           </div>
-          <Input id="password" name="password" type="password" autoComplete="current-password" className="h-11" required />
+          <div className="relative">
+            <LockIcon className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input id="password" name="password" type={show ? "text" : "password"} autoComplete="current-password" placeholder="••••••••" className="h-12 rounded-xl px-10" required />
+            <button
+              type="button"
+              onClick={() => setShow((v) => !v)}
+              aria-label={show ? "Hide password" : "Show password"}
+              className="absolute inset-y-0 right-0 flex w-11 items-center justify-center text-muted-foreground hover:text-foreground"
+            >
+              {show ? <EyeOffIcon className="size-4" /> : <EyeIcon className="size-4" />}
+            </button>
+          </div>
         </div>
         {state?.error && (
           <p role="alert" className="anim-shake rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
             {state.error}
           </p>
         )}
-        <Button type="submit" className="h-11 w-full text-sm" disabled={pending}>
-          {pending && <Loader2Icon className="animate-spin" />}
-          Sign in
+        <Button type="submit" className="pressable bg-brand-gradient h-12 w-full rounded-xl text-[15px] font-semibold shadow-lg shadow-indigo-500/25" disabled={pending}>
+          {pending ? <Loader2Icon className="animate-spin" /> : <LogInIcon />}
+          {pending ? "Signing in…" : "Sign in"}
         </Button>
         <p className="text-center text-xs text-muted-foreground">Students: use the email and password that were emailed to you.</p>
       </form>
 
-      <Link href="/" className="surface flex items-center justify-between rounded-2xl px-5 py-4 text-sm transition-colors hover:bg-muted/50">
+      <Link href="/" className="surface lift flex items-center justify-between rounded-2xl px-4 py-3.5 text-sm transition-colors hover:bg-muted/50">
         <span>
           <span className="block font-medium">Haven’t filled in the student form?</span>
           <span className="text-muted-foreground">Fill it in or check whether your data was received.</span>
@@ -56,7 +71,7 @@ export function LoginForm() {
 function ForgotPassword({ onBack }: { onBack: () => void }) {
   const [state, action, pending] = useActionState(forgotPassword, undefined);
   return (
-    <div className="surface space-y-4 rounded-2xl p-5 shadow-sm">
+    <div className="space-y-4">
       <button type="button" onClick={onBack} className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
         <ArrowLeftIcon className="size-4" /> Back to sign in
       </button>
@@ -74,10 +89,10 @@ function ForgotPassword({ onBack }: { onBack: () => void }) {
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="forgot-email">Email</Label>
-            <Input id="forgot-email" name="email" type="email" inputMode="email" autoCapitalize="none" autoComplete="email" className="h-11" required />
+            <Input id="forgot-email" name="email" type="email" inputMode="email" autoCapitalize="none" autoComplete="email" className="h-12 rounded-xl" required />
           </div>
           {state?.error && <p className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">{state.error}</p>}
-          <Button type="submit" className="h-11 w-full" disabled={pending}>
+          <Button type="submit" className="bg-brand-gradient h-12 w-full rounded-xl" disabled={pending}>
             {pending ? <Loader2Icon className="animate-spin" /> : <MailIcon />} Email me a new password
           </Button>
         </form>
