@@ -15,7 +15,7 @@ const TABS = PUBLIC_PORTAL.enabled
   : [
       { href: "/", label: "Student form", icon: ClipboardPenIcon, match: (p: string) => p === "/" },
       { href: "/status", label: "Check status", icon: ClipboardCheckIcon, match: (p: string) => p.startsWith("/status") },
-      { href: "/login", label: "Teacher", icon: LogInIcon, match: (p: string) => p.startsWith("/login") },
+      { href: "/login", label: "Sign in", icon: LogInIcon, match: (p: string) => p.startsWith("/login") },
     ];
 
 export function PublicTabs({ variant }: { variant: "top" | "bottom" }) {

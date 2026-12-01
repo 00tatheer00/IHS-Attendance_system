@@ -383,7 +383,7 @@ export async function updateStudentDetails(studentId: string, _: EditInfoState, 
   }
   const v = parsed.data;
 
-  const { data: current, error: cErr } = await supabase.from("students").select("roll_no, class_id").eq("id", studentId).maybeSingle();
+  const { data: current, error: cErr } = await supabase.from("students").select("roll_no, class_id, email, user_id").eq("id", studentId).maybeSingle();
   if (cErr) return { error: cErr.message };
   if (!current) return { error: "Student not found." };
 
@@ -431,6 +431,12 @@ export async function updateStudentDetails(studentId: string, _: EditInfoState, 
     return { error: error.message };
   }
   if (!saved?.length) return { error: "You can only edit students in your own classes." };
+
+  // Their login is their email: keep it in step
+  if (current.user_id && v.email && v.email !== (current.email ?? "")) {
+    const { error: aErr } = await createAdminClient().auth.admin.updateUserById(current.user_id as string, { email: v.email, email_confirm: true });
+    if (aErr) return { ok: `Saved, but the login email couldn’t be changed: ${aErr.message}` };
+  }
 
   revalidatePath("/dashboard", "layout");
   return { ok: `Saved.${moved}` };

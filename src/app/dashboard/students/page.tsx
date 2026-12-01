@@ -11,7 +11,6 @@ import { EmptyState } from "@/components/common/empty-state";
 import { LinkButton } from "@/components/common/link-button";
 import { DepartmentCards } from "@/components/common/department-cards";
 import { StudentTable } from "./student-table";
-import { PortalAccountsButton } from "./portal-accounts-button";
 import { DeleteClassButton } from "./delete-class-button";
 import { ExcelLink } from "@/components/common/excel-link";
 import { AddStudentDialog } from "./add-student-dialog";
@@ -95,7 +94,6 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
   if (selected?.department.is_locked) redirect("/dashboard/students");
   const students = (await getStudents(supabase, { classId: selected?.id })).filter((s) => !s.class.department.is_locked);
   const photos = await signPhotos(supabase, students.map((s) => s.photo_path));
-  const noAccount = students.filter((s) => !s.user_id && s.status === "active");
 
   return (
     <>
@@ -108,7 +106,6 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
         actions={
           <>
             {addStudent}
-            <PortalAccountsButton eligible={noAccount.filter((s) => s.cnic).map((s) => s.id)} missingCnic={noAccount.filter((s) => !s.cnic).length} />
             <ExcelLink dept={selected?.department.code} section={selected?.section} label="Excel" />
             {selected && (
               <LinkButton href={`/dashboard/id-cards?class=${selected.id}`} variant="outline">

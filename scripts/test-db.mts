@@ -198,6 +198,8 @@ await db.query(`insert into public.email_log (student_id, email, kind, status) s
 assert.equal((await as(ADMIN, () => db.query(`select 1 from public.email_log`))).rows.length, 1);
 assert.equal((await as(STU_USER, () => db.query(`select 1 from public.email_log`))).rows.length, 0);
 await as(ADMIN, () => assert.rejects(db.query(`insert into public.email_log (email, kind, status) values ('a@b.c', 'report', 'sent')`)));
+await db.query(`insert into public.email_log (email, kind, status) values ('a@b.c', 'login', 'sent')`);
+await assert.rejects(db.query(`insert into public.email_log (email, kind, status) values ('a@b.c', 'spam', 'sent')`));
 console.log("✓ email_log: staff read only, written by the server");
 
 console.log("\nAll database checks passed.");

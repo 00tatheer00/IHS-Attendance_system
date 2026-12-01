@@ -603,8 +603,12 @@ function FormClosed() {
       </div>
       <h2 className="mt-4 text-xl font-bold tracking-tight">The form is closed</h2>
       <p className="mt-1 max-w-xs text-sm text-muted-foreground">The last time to submit has passed. If you haven’t submitted, please contact your teacher.</p>
-      <Button size="lg" nativeButton={false} render={<Link href="/status" />} variant="outline" className="mt-6 h-11 rounded-2xl">
-        Check if your data was received <ArrowRightIcon />
+      <Button size="lg" nativeButton={false} render={<Link href="/login" />} className="mt-6 h-11 w-full max-w-xs rounded-2xl">
+        Student sign in <ArrowRightIcon />
+      </Button>
+      <p className="mt-2 max-w-xs text-xs text-muted-foreground">Use the email and password that were emailed to you.</p>
+      <Button size="lg" nativeButton={false} render={<Link href="/status" />} variant="outline" className="mt-4 h-11 w-full max-w-xs rounded-2xl">
+        Check if your data was received
       </Button>
     </div>
   );

@@ -19,7 +19,7 @@ export default async function LoginPage() {
           <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_right,rgb(255_255_255/0.04)_1px,transparent_1px),linear-gradient(to_bottom,rgb(255_255_255/0.04)_1px,transparent_1px)] bg-size-[22px_22px] [mask-image:radial-gradient(ellipse_at_top,black,transparent_75%)]" />
           <BrandMark size={72} className="relative mb-4 rounded-2xl p-1 shadow-xl ring-4 ring-white/15" />
           <h1 className="relative text-xl font-bold tracking-tight">{INSTITUTE.name}</h1>
-          <p className="relative text-sm text-indigo-100/80">Teacher sign in</p>
+          <p className="relative text-sm text-indigo-100/80">Sign in — teachers and students</p>
         </div>
         <LoginForm />
       </div>

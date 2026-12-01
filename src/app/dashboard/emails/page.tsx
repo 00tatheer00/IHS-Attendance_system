@@ -11,6 +11,7 @@ import { siteUrl } from "@/config/site";
 import { PageHeader } from "@/components/common/page-header";
 import { StatCard } from "@/components/common/stat-card";
 import { SendEmailsPanel } from "./send-panel";
+import { LoginsPanel } from "./logins-panel";
 
 export const metadata: Metadata = { title: "Emails" };
 // Server actions on this page send many emails
@@ -35,6 +36,7 @@ export default async function EmailsPage({ searchParams }: { searchParams: Promi
     sentToday(db).catch(() => 0),
   ]);
   const needsMigration = !!logError && /email_log/.test(logError.message);
+  const { count: withLogin } = await db.from("students").select("id", { count: "exact", head: true }).eq("status", "active").not("email", "is", null).not("user_id", "is", null);
 
   const low = reports.filter(isLow);
   const departments = [...new Map(reports.map((r) => [r.roll.split("-")[0]!, r.department])).entries()]
@@ -47,7 +49,7 @@ export default async function EmailsPage({ searchParams }: { searchParams: Promi
 
   return (
     <>
-      <PageHeader title="Emails" description="Send students their attendance reports by email. Weekly reports also go out automatically." />
+      <PageHeader title="Emails" description="Email students their login details and attendance reports. Weekly reports also go out automatically." />
 
       {!cfg.ready && (
         <div className="surface mb-5 flex gap-3 rounded-2xl border-amber-200 bg-amber-50/60 p-4 text-sm">
@@ -79,7 +81,10 @@ export default async function EmailsPage({ searchParams }: { searchParams: Promi
       </div>
 
       <div className="grid gap-5 lg:grid-cols-[1fr_1fr]">
-        <SendEmailsPanel ready={cfg.ready && !needsMigration} departments={departments} lowCount={low.length} total={reports.length} />
+        <div className="space-y-5">
+          <LoginsPanel ready={cfg.ready && !needsMigration} departments={departments} withLogin={withLogin ?? 0} total={reports.length} />
+          <SendEmailsPanel ready={cfg.ready && !needsMigration} departments={departments} lowCount={low.length} total={reports.length} />
+        </div>
 
         <section className="surface overflow-hidden rounded-2xl">
           <div className="flex items-center justify-between gap-2 border-b px-4 py-3">

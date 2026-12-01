@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { assertStaff, isOwner } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/server";
-import { initialPasswordFromCnic, sectionForRoll, studentEmail } from "@/config/institute";
+import { sectionForRoll } from "@/config/institute";
 import { ensureClasses, mirrorCourses } from "@/lib/class-placement";
 
 export type ActionState = { error?: string; ok?: string } | undefined;
@@ -74,70 +74,6 @@ export async function regenerateQr(id: string) {
   revalidatePath("/dashboard", "layout");
   invalidatePublic();
   return {};
-}
-
-// ---------- Student portal accounts ----------------------------------
-
-export interface AccountResult {
-  created: number;
-  skippedNoCnic: number;
-  failed: { roll_no: string; reason: string }[];
-}
-
-/**
- * Creates portal logins for students who have a CNIC but no account yet.
- * Login = roll number; first password = last 6 digits of CNIC (must be changed).
- */
-export async function createPortalAccounts(studentIds?: string[]): Promise<AccountResult & { error?: string }> {
-  const { supabase } = await assertStaff(); // authorisation check via RLS-bound client
-  const admin = createAdminClient();
-
-  let q = supabase.from("students").select("id, roll_no, full_name, cnic").is("user_id", null).eq("status", "active");
-  if (studentIds?.length) q = q.in("id", studentIds);
-  const { data: students, error } = await q.range(0, 4999);
-  if (error) return { created: 0, skippedNoCnic: 0, failed: [], error: error.message };
-
-  const result: AccountResult = { created: 0, skippedNoCnic: 0, failed: [] };
-  for (const s of students ?? []) {
-    const password = s.cnic ? initialPasswordFromCnic(s.cnic) : null;
-    if (!password) { result.skippedNoCnic++; continue; }
-
-    const email = studentEmail(s.roll_no);
-    let uid: string | undefined;
-    const created = await admin.auth.admin.createUser({ email, password, email_confirm: true, user_metadata: { roll_no: s.roll_no } });
-    if (created.error) {
-      // Account may already exist from an earlier partial run → reuse it (search every page of users).
-      for (let page = 1; !uid; page++) {
-        const { data: list } = await admin.auth.admin.listUsers({ page, perPage: 1000 });
-        uid = list?.users.find((u) => u.email === email)?.id;
-        if (!list || list.users.length < 1000) break;
-      }
-      if (!uid) { result.failed.push({ roll_no: s.roll_no, reason: created.error.message }); continue; }
-      await admin.auth.admin.updateUserById(uid, { password });
-    } else uid = created.data.user.id;
-
-    const p = await admin.from("profiles").upsert({ id: uid, role: "student", full_name: s.full_name, must_change_password: true });
-    const l = await admin.from("students").update({ user_id: uid }).eq("id", s.id);
-    if (p.error || l.error) result.failed.push({ roll_no: s.roll_no, reason: (p.error ?? l.error)!.message });
-    else result.created++;
-  }
-  revalidatePath("/dashboard", "layout");
-  invalidatePublic();
-  return result;
-}
-
-/** Resets a student's password back to the CNIC rule and forces a change on next login. */
-export async function resetPortalPassword(studentId: string): Promise<{ error?: string; ok?: string }> {
-  const { supabase } = await assertStaff();
-  const { data: s } = await supabase.from("students").select("user_id, cnic, roll_no").eq("id", studentId).single();
-  if (!s?.user_id) return { error: "This student has no portal account yet." };
-  const password = s.cnic ? initialPasswordFromCnic(s.cnic) : null;
-  if (!password) return { error: "Add the student's CNIC first." };
-  const admin = createAdminClient();
-  const { error } = await admin.auth.admin.updateUserById(s.user_id, { password });
-  if (error) return { error: error.message };
-  await admin.from("profiles").update({ must_change_password: true }).eq("id", s.user_id);
-  return { ok: `Password reset. ${s.roll_no} can sign in with the last 6 digits of their CNIC.` };
 }
 
 // ---------- Deleting ---------------------------------------------------

@@ -2,7 +2,8 @@
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { createAdminClient, createClient } from "@/lib/supabase/server";
-import { studentEmail } from "@/config/institute";
+import { STUDENT_FORM_DEADLINE, studentEmail, studentFormOpen } from "@/config/institute";
+import { sendStudentLogins } from "@/lib/email/login";
 
 export type FormState = { error?: string; ok?: boolean } | undefined;
 
@@ -38,7 +39,17 @@ export async function signIn(_: FormState, formData: FormData): Promise<FormStat
     await supabase.auth.signOut();
     return { error: "This account has no profile. Ask your teacher to set it up." };
   }
-  if (profile.role === "student") redirect(profile.must_change_password ? "/portal/password" : "/portal");
+  if (profile.role === "student") {
+    // The student portal opens once the student form has closed
+    if (studentFormOpen()) {
+      await supabase.auth.signOut();
+      const opens = STUDENT_FORM_DEADLINE
+        ? new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Karachi", weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true }).format(new Date(STUDENT_FORM_DEADLINE))
+        : "soon";
+      return { error: `Student sign-in opens ${opens}. Please fill in the student form first.` };
+    }
+    redirect(profile.must_change_password ? "/portal/password" : "/portal");
+  }
   redirect("/dashboard");
 }
 
@@ -101,4 +112,37 @@ export async function setupAdmin(_: FormState, formData: FormData): Promise<Form
   const supabase = await createClient();
   await supabase.auth.signInWithPassword({ email, password });
   redirect("/dashboard");
+}
+
+// ---------- Forgot password (students) ---------------------------------
+
+const forgotSchema = z.object({ email: z.string().trim().toLowerCase().email("Enter your email") });
+
+/**
+ * Emails a new random password to a student's email. Always answers the same
+ * way, so nobody can find out which emails are registered.
+ */
+export async function forgotPassword(_: FormState, formData: FormData): Promise<FormState> {
+  const parsed = forgotSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message };
+  const done: FormState = { ok: true };
+  const admin = createAdminClient();
+  const { data: s } = await admin
+    .from("students")
+    .select("id, roll_no")
+    .ilike("email", parsed.data.email.replace(/[\\%_]/g, "\\$&"))
+    .eq("status", "active")
+    .not("user_id", "is", null)
+    .maybeSingle();
+  if (!s) return done;
+  // At most one new password every 10 minutes
+  const { count } = await admin
+    .from("email_log")
+    .select("id", { count: "exact", head: true })
+    .eq("student_id", s.id)
+    .eq("kind", "login")
+    .gte("sent_at", new Date(Date.now() - 10 * 60_000).toISOString());
+  if (count) return done;
+  await sendStudentLogins(admin, { roll: s.roll_no as string, reset: true });
+  return done;
 }

@@ -20,14 +20,8 @@ import {
 } from "@/components/ui/alert-dialog";
 import { NativeSelect } from "@/components/common/native-select";
 import { createClient } from "@/lib/supabase/client";
-import {
-  createPortalAccounts,
-  deleteStudent,
-  regenerateQr,
-  resetPortalPassword,
-  setStudentPhoto,
-  updateStudent,
-} from "@/features/students/actions";
+import { deleteStudent, regenerateQr, setStudentPhoto, updateStudent } from "@/features/students/actions";
+import { sendLoginsNow } from "@/features/email/actions";
 import type { Gender } from "@/lib/types";
 
 interface Props {
@@ -169,33 +163,29 @@ export function StudentEditor({ student }: Props) {
           </Row>
 
           <Row
-            title="Student portal"
+            title="Student login"
             text={
-              student.has_account
-                ? `Signs in with ${student.roll_no}.`
-                : student.cnic
-                  ? "No account yet. The first password will be the last 6 digits of the CNIC."
-                  : "Add the CNIC above to create a portal account."
+              student.email
+                ? student.has_account
+                  ? `Signs in with ${student.email}. Sending again emails a new password.`
+                  : `No login yet. A password will be emailed to ${student.email}.`
+                : "Add the student’s email above first."
             }
           >
-            {student.has_account ? (
-              <Button variant="outline" onClick={() => act(() => resetPortalPassword(student.id))} disabled={busy}>
-                <KeyRoundIcon /> Reset password
-              </Button>
-            ) : (
-              <Button
-                variant="outline"
-                disabled={busy || !student.cnic}
-                onClick={() =>
-                  act(async () => {
-                    const r = await createPortalAccounts([student.id]);
-                    return r.error ? r : r.created ? { ok: "Portal account created." } : { error: r.failed[0]?.reason ?? "Not created." };
-                  })
-                }
-              >
-                <KeyRoundIcon /> Create account
-              </Button>
-            )}
+            <Button
+              variant="outline"
+              disabled={busy || !student.email}
+              onClick={() =>
+                act(async () => {
+                  const r = await sendLoginsNow({ roll: student.roll_no });
+                  if (r.error) return { error: r.error };
+                  if (r.failed) return { error: r.errors[0] ?? "Not sent." };
+                  return { ok: `Login details emailed to ${student.email}.` };
+                })
+              }
+            >
+              <KeyRoundIcon /> {student.has_account ? "Email a new password" : "Email login details"}
+            </Button>
           </Row>
 
           <Row title="Lost card?" text="Issue a new QR code. The old card will stop working for attendance immediately.">
