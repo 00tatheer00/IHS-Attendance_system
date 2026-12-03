@@ -2,7 +2,7 @@
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { createAdminClient, createClient } from "@/lib/supabase/server";
-import { STUDENT_FORM_DEADLINE, studentEmail, studentFormOpen } from "@/config/institute";
+import { studentEmail } from "@/config/institute";
 import { sendStudentLogins } from "@/lib/email/login";
 
 export type FormState = { error?: string; ok?: boolean } | undefined;
@@ -40,14 +40,6 @@ export async function signIn(_: FormState, formData: FormData): Promise<FormStat
     return { error: "This account has no profile. Ask your teacher to set it up." };
   }
   if (profile.role === "student") {
-    // The student portal opens once the student form has closed
-    if (studentFormOpen()) {
-      await supabase.auth.signOut();
-      const opens = STUDENT_FORM_DEADLINE
-        ? new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Karachi", weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true }).format(new Date(STUDENT_FORM_DEADLINE))
-        : "soon";
-      return { error: `Student sign-in opens ${opens}. Please fill in the student form first.` };
-    }
     redirect(profile.must_change_password ? "/portal/password" : "/portal");
   }
   redirect("/dashboard");

@@ -1,10 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { SearchIcon, SparklesIcon } from "lucide-react";
+import { ArrowRightIcon, ClipboardCheckIcon, ClipboardPenIcon, LogInIcon, SearchIcon, SparklesIcon } from "lucide-react";
 import { getPublicDepartmentCards } from "@/lib/public";
 import { DepartmentCards } from "@/components/common/department-cards";
 import { InstallPrompt } from "@/components/pwa/install-prompt";
-import { ClipboardCheckIcon, ClipboardPenIcon } from "lucide-react";
 import { PUBLIC_PORTAL } from "@/config/institute";
 import { createAdminClient } from "@/lib/supabase/server";
 import { StudentInfoForm } from "./student-info-form";
@@ -85,6 +84,25 @@ async function StudentFormPage() {
         </div>
       </section>
       <FormCountdown className="relative z-10 mx-2 -mt-14" />
+      <div className="surface flex flex-col gap-3 rounded-2xl border-indigo-200/80 bg-indigo-50/70 p-4 sm:flex-row sm:items-center dark:border-indigo-900/60 dark:bg-indigo-950/30">
+        <div className="flex min-w-0 flex-1 items-start gap-3">
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-white">
+            <LogInIcon className="size-5" />
+          </span>
+          <div className="min-w-0">
+            <p className="text-sm font-semibold text-foreground">Already received your login email?</p>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              Students who received an email should sign in to their account using their emailed username (email) and password.
+            </p>
+          </div>
+        </div>
+        <Link
+          href="/login"
+          className="pressable inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-4 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700"
+        >
+          Sign in <ArrowRightIcon className="size-4" />
+        </Link>
+      </div>
       <StudentInfoForm departments={departments ?? []} batches={batches ?? []} />
     </div>
   );

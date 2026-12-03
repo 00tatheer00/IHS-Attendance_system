@@ -54,7 +54,7 @@ export function LoginForm() {
           {pending ? <Loader2Icon className="animate-spin" /> : <LogInIcon />}
           {pending ? "Signing in…" : "Sign in"}
         </Button>
-        <p className="text-center text-xs text-muted-foreground">Students: use the email and password that were emailed to you.</p>
+        <p className="text-center text-xs text-muted-foreground">Students who received an email: sign in with your emailed username (email) and password.</p>
       </form>
 
       <Link href="/" className="surface lift flex items-center justify-between rounded-2xl px-4 py-3.5 text-sm transition-colors hover:bg-muted/50">

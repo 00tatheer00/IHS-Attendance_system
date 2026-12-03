@@ -48,7 +48,7 @@ export const STUDENT_FORM_INTAKE = "F26";
  * After it the form closes and submissions are refused. Change the date to
  * extend it, or set to null for no deadline.
  */
-export const STUDENT_FORM_DEADLINE: string | null = "2026-12-01T15:00:00+05:00";
+export const STUDENT_FORM_DEADLINE: string | null = "2026-12-06T23:59:59+05:00";
 
 export function studentFormOpen(now = Date.now()) {
   return !STUDENT_FORM_DEADLINE || now < Date.parse(STUDENT_FORM_DEADLINE);

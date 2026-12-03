@@ -347,7 +347,13 @@ export function StudentInfoForm({ departments }: Props) {
         {current?.status === "submitted" && (
           <div key="sub" className="anim-fade-up rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-800">
             <p className="font-semibold">{current.name} has already submitted the form.</p>
-            <p className="mt-0.5">If that’s not you, check your roll number. To change your details, tell your teacher.</p>
+            <p className="mt-0.5">
+              If that’s not you, check your roll number. To change your details, tell your teacher. If you received your login email,{" "}
+              <Link href="/login" className="font-semibold underline underline-offset-2">
+                sign in with your username and password
+              </Link>
+              .
+            </p>
           </div>
         )}
 
