@@ -1,8 +1,9 @@
 "use client";
+import { useTransition } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CalendarDaysIcon, ContactRoundIcon, HomeIcon, KeyRoundIcon, LogOutIcon } from "lucide-react";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { CalendarDaysIcon, ContactRoundIcon, HomeIcon, KeyRoundIcon, Loader2Icon, LogOutIcon } from "lucide-react";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { BrandMark } from "@/components/brand/brand";
 import { signOut } from "@/features/auth/actions";
 import { initials } from "@/lib/format";
@@ -15,9 +16,18 @@ const NAV = [
 ];
 
 export function PortalHeader({ name }: { name: string }) {
+  const [signingOut, startSignOut] = useTransition();
+  const handleSignOut = () =>
+    startSignOut(async () => {
+      try {
+        await caches.delete("pages-v1"); // don't leave cached pages on shared phones
+      } catch {}
+      await signOut();
+    });
+
   return (
     <header className="glass sticky top-0 z-30 border-b border-border/60 pt-[env(safe-area-inset-top)]">
-      <div className="mx-auto flex h-14 max-w-lg items-center justify-between px-4">
+      <div className="mx-auto flex h-14 max-w-lg items-center justify-between gap-2 px-4">
         <Link href="/portal" className="flex min-w-0 items-center gap-2.5">
           <BrandMark size={34} className="rounded-xl shadow-sm ring-1 ring-border" />
           <span className="min-w-0 leading-tight">
@@ -25,28 +35,34 @@ export function PortalHeader({ name }: { name: string }) {
             <span className="block truncate text-[11px] text-muted-foreground">Student portal</span>
           </span>
         </Link>
-        <DropdownMenu>
-          <DropdownMenuTrigger className="flex size-9 items-center justify-center rounded-full bg-brand-soft text-sm font-semibold text-brand" aria-label="Account">
-            {initials(name)}
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-52">
-            <DropdownMenuLabel className="truncate text-foreground">{name}</DropdownMenuLabel>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem render={<Link href="/portal/password" />}>
-              <KeyRoundIcon /> Change password
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              onClick={async () => {
-                try {
-                  await caches.delete("pages-v1"); // don't leave cached pages on shared phones
-                } catch {}
-                await signOut();
-              }}
-            >
-              <LogOutIcon /> Sign out
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <div className="flex shrink-0 items-center gap-2">
+          <button
+            type="button"
+            onClick={handleSignOut}
+            disabled={signingOut}
+            className="pressable inline-flex h-9 items-center gap-1.5 rounded-full border border-border/80 bg-background/80 px-3 text-xs font-medium text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive disabled:opacity-50"
+          >
+            {signingOut ? <Loader2Icon className="size-3.5 animate-spin" /> : <LogOutIcon className="size-3.5" />}
+            Logout
+          </button>
+          <DropdownMenu>
+            <DropdownMenuTrigger className="flex size-9 items-center justify-center rounded-full bg-brand-soft text-sm font-semibold text-brand" aria-label="Account">
+              {initials(name)}
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-52">
+              <DropdownMenuGroup>
+                <DropdownMenuLabel className="truncate text-foreground">{name}</DropdownMenuLabel>
+              </DropdownMenuGroup>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem render={<Link href="/portal/password" />}>
+                <KeyRoundIcon /> Change password
+              </DropdownMenuItem>
+              <DropdownMenuItem variant="destructive" onClick={handleSignOut} disabled={signingOut}>
+                <LogOutIcon /> Logout
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
       </div>
     </header>
   );
