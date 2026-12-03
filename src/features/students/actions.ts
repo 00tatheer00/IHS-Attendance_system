@@ -7,6 +7,7 @@ import { assertStaff, isOwner } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/server";
 import { sectionForRoll } from "@/config/institute";
 import { ensureClasses, mirrorCourses } from "@/lib/class-placement";
+import { autoSendStudentLogin } from "@/lib/email/login";
 
 export type ActionState = { error?: string; ok?: string } | undefined;
 
@@ -33,6 +34,7 @@ export async function updateStudent(id: string, _: ActionState, fd: FormData): P
   const parsed = editSchema.safeParse(Object.fromEntries(fd));
   if (!parsed.success) return { error: parsed.error.issues[0]?.message };
   const v = parsed.data;
+  const { data: current } = await supabase.from("students").select("roll_no, email, user_id").eq("id", id).maybeSingle();
   const { error } = await supabase
     .from("students")
     .update({
@@ -50,9 +52,17 @@ export async function updateStudent(id: string, _: ActionState, fd: FormData): P
     if (error.code === "23505") return { error: "Another student already uses this email." };
     return { error: error.code === "23514" ? "Check the CNIC and email format." : error.message };
   }
+  let note = "";
+  if (current?.user_id && v.email && v.email !== (current.email ?? "")) {
+    const { error: aErr } = await createAdminClient().auth.admin.updateUserById(current.user_id as string, { email: v.email, email_confirm: true });
+    if (aErr) note = ` (Login email couldn’t be updated: ${aErr.message})`;
+  } else if (current && !current.user_id && v.email && v.status === "active") {
+    const emailed = await autoSendStudentLogin(createAdminClient(), current.roll_no as string);
+    if (emailed) note = " Login details emailed.";
+  }
   revalidatePath("/dashboard", "layout");
   invalidatePublic();
-  return { ok: "Saved." };
+  return { ok: `Saved.${note}` };
 }
 
 export async function setStudentPhoto(id: string, path: string | null) {
@@ -156,6 +166,7 @@ const newStudentSchema = z.object({
     })
     .refine((v) => v === "" || /^\d{5}-\d{7}-\d$/.test(v), "CNIC must have 13 digits"),
   phone: z.string().trim().max(30).optional(),
+  email: z.union([z.literal(""), z.string().trim().toLowerCase().email("Enter a valid email").max(120)]).optional(),
   batch_id: z.string().uuid("Choose a batch"),
   section: z.enum(["auto", "A", "B"]).default("auto"),
 });
@@ -202,13 +213,18 @@ export async function createStudent(_: NewStudentState, fd: FormData): Promise<N
       gender: v.gender || null,
       cnic: v.cnic || null,
       phone: v.phone || null,
+      email: v.email || null,
       class_id: classId,
     })
     .select("id")
     .single();
-  if (error) return { error: error.code === "23505" ? `${roll} already exists.` : error.message };
+  if (error) return { error: error.code === "23505" ? (error.message.includes("email") ? "Another student already uses this email." : `${roll} already exists.`) : error.message };
 
+  const emailed = v.email ? await autoSendStudentLogin(createAdminClient(), roll) : false;
   revalidatePath("/dashboard", "layout");
   invalidatePublic();
-  return { ok: `${v.full_name} added to ${dept.name}${section ? ` Section ${section}` : ""}.`, id: data.id };
+  return {
+    ok: `${v.full_name} added to ${dept.name}${section ? ` Section ${section}` : ""}.${emailed ? " Login details emailed." : v.email ? " Login details queued for tomorrow’s email run." : ""}`,
+    id: data.id,
+  };
 }

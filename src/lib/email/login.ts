@@ -69,7 +69,7 @@ interface LoginStudent {
   full_name: string;
   email: string;
   user_id: string | null;
-  class: { section: string | null; department: { code: string; is_locked: boolean } };
+  class: { section: string | null; department: { code: string; name: string; is_locked: boolean } };
 }
 
 export interface LoginResult {
@@ -77,6 +77,7 @@ export interface LoginResult {
   failed: number;
   skipped: number;
   waiting: number;
+  lastSent: { roll: string; department: string } | null;
   errors: string[];
   error?: string;
 }
@@ -107,31 +108,35 @@ async function setStudentLogin(db: SupabaseClient, s: LoginStudent, password: st
  */
 export async function sendStudentLogins(
   db: SupabaseClient,
-  opts: { dept?: string | null; section?: string | null; roll?: string | null; reset?: boolean },
+  opts: { dept?: string | null; section?: string | null; roll?: string | null; reset?: boolean; onlyIfNew?: boolean },
 ): Promise<LoginResult> {
-  const empty: LoginResult = { sent: 0, failed: 0, skipped: 0, waiting: 0, errors: [] };
+  const empty: LoginResult = { sent: 0, failed: 0, skipped: 0, waiting: 0, lastSent: null, errors: [] };
   if (!emailConfig().ready) return { ...empty, error: "Email is not set up yet. Add BREVO_API_KEY and EMAIL_FROM_ADDRESS in Vercel." };
 
   let q = db
     .from("students")
-    .select("id, roll_no, full_name, email, user_id, class:classes(section, department:departments(code, is_locked))")
+    .select("id, roll_no, full_name, email, user_id, class:classes(section, department:departments(code, name, is_locked))")
     .eq("status", "active")
     .not("email", "is", null)
     .limit(5000);
   if (opts.roll) q = q.eq("roll_no", opts.roll);
   const { data, error } = await q;
   if (error) return { ...empty, error: error.message };
-  const students = ((data ?? []) as unknown as LoginStudent[]).filter(
-    (s) =>
-      !s.class.department.is_locked &&
-      (!opts.dept || s.class.department.code === opts.dept) &&
-      (!opts.section || s.class.section === opts.section),
-  );
+  const students = ((data ?? []) as unknown as LoginStudent[])
+    .filter(
+      (s) =>
+        !s.class.department.is_locked &&
+        (!opts.dept || s.class.department.code === opts.dept) &&
+        (!opts.section || s.class.section === opts.section),
+    )
+    .sort((a, b) => a.roll_no.localeCompare(b.roll_no, undefined, { numeric: true }));
   if (!students.length) return empty;
 
-  // Bulk sends skip students who already got their login details
+  // Bulk sends (and auto-sends for new students) skip students who already got their login or already have an account
+  const skipExisting = !opts.roll || !!opts.onlyIfNew;
   const done = new Set<string>();
-  if (!opts.roll) {
+  if (skipExisting) {
+    for (const s of students) if (s.user_id) done.add(s.id);
     for (let i = 0; i < students.length; i += 150) {
       const { data: logs, error: lErr } = await db
         .from("email_log")
@@ -148,26 +153,46 @@ export async function sendStudentLogins(
   const batch = due.slice(0, room);
 
   const site = siteUrl().toString();
-  const results = await pool(batch, 4, async (s) => {
-    const password = generatePassword();
-    const setErr = await setStudentLogin(db, s, password);
-    if (setErr) return { s, err: setErr };
-    const m = renderLoginEmail({ name: s.full_name, roll: s.roll_no, email: s.email, password, site, reset: !!s.user_id || !!opts.reset });
-    const err = await sendEmail({ to: { email: s.email, name: s.full_name }, subject: m.subject, html: m.html, text: m.text, tag: "login" });
-    return { s, err };
-  });
-
-  const rows = results.map(({ s, err }) => ({ student_id: s.id, email: s.email, kind: "login", status: err ? "failed" : "sent", error: err }));
-  if (rows.length) {
-    const { error: insErr } = await db.from("email_log").insert(rows);
-    if (insErr) console.error("email_log insert:", insErr.message);
+  const allResults: { s: LoginStudent; err: string | null }[] = [];
+  for (let i = 0; i < batch.length; i += 40) {
+    const chunk = batch.slice(i, i + 40);
+    const chunkRes = await pool(chunk, 6, async (s) => {
+      const password = generatePassword();
+      const setErr = await setStudentLogin(db, s, password);
+      if (setErr) return { s, err: setErr };
+      const m = renderLoginEmail({ name: s.full_name, roll: s.roll_no, email: s.email, password, site, reset: !!s.user_id || !!opts.reset });
+      const err = await sendEmail({ to: { email: s.email, name: s.full_name }, subject: m.subject, html: m.html, text: m.text, tag: "login" });
+      return { s, err };
+    });
+    allResults.push(...chunkRes);
+    const rows = chunkRes.map(({ s, err }) => ({ student_id: s.id, email: s.email, kind: "login", status: err ? "failed" : "sent", error: err }));
+    if (rows.length) {
+      const { error: insErr } = await db.from("email_log").insert(rows);
+      if (insErr) console.error("email_log insert:", insErr.message);
+    }
   }
-  const failed = results.filter((r) => r.err);
+
+  const succeeded = allResults.filter((r) => !r.err);
+  const failed = allResults.filter((r) => r.err);
+  const last = succeeded[succeeded.length - 1]?.s;
   return {
-    sent: results.length - failed.length,
+    sent: succeeded.length,
     failed: failed.length,
     skipped: students.length - due.length,
     waiting: due.length - batch.length,
+    lastSent: last ? { roll: last.roll_no, department: last.class.department.name } : null,
     errors: [...new Set(failed.map((f) => `${f.s.roll_no}: ${f.err}`))].slice(0, 3),
   };
+}
+
+/** Auto-email login details when a new student is added (never fails the caller; cron retries if daily limit is full). */
+export async function autoSendStudentLogin(db: SupabaseClient, roll: string): Promise<boolean> {
+  if (!emailConfig().ready) return false;
+  try {
+    const res = await sendStudentLogins(db, { roll, onlyIfNew: true });
+    return res.sent > 0;
+  } catch (e) {
+    console.error("autoSendStudentLogin:", (e as Error).message);
+    return false;
+  }
 }

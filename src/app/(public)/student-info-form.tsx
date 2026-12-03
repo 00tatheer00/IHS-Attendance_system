@@ -680,12 +680,21 @@ export function Success({ ok }: { ok: NonNullable<NonNullable<InfoFormState>["ok
         <Button
           size="lg"
           nativeButton={false}
-          render={<Link href={statusHref} />}
+          render={<Link href={ok.loginEmailed ? "/login" : statusHref} />}
           className="pressable bg-brand-gradient mt-6 h-12 w-full max-w-sm rounded-2xl text-[15px] font-semibold shadow-lg shadow-indigo-500/25"
         >
-          Check your data <ArrowRightIcon />
+          {ok.loginEmailed ? "Sign in with your email & password" : "Check your data"} <ArrowRightIcon />
         </Button>
-        <p className="mt-4 max-w-xs text-xs text-muted-foreground">Attendance reports will be sent to your email. If anything is wrong, tell your teacher.</p>
+        {ok.loginEmailed && (
+          <Link href={statusHref} className="mt-3 text-xs font-medium text-primary underline underline-offset-2">
+            Check submission status
+          </Link>
+        )}
+        <p className="mt-4 max-w-xs text-xs text-muted-foreground">
+          {ok.loginEmailed
+            ? "Your username (email) and password have been sent to your email (check Spam too). Attendance reports will also be emailed there."
+            : "Your login details and attendance reports will be sent to your email. If anything is wrong, tell your teacher."}
+        </p>
       </div>
     </div>
   );

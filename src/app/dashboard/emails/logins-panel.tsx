@@ -34,10 +34,11 @@ export function LoginsPanel({ ready, departments, withLogin, total }: { ready: b
       setBusy(null);
       if (r.error) return void toast.error(r.error);
       const parts = [`${r.sent} login${r.sent === 1 ? "" : "s"} emailed`];
+      if (r.lastSent) parts.push(`up to ${r.lastSent.roll} (${r.lastSent.department})`);
       if (r.skipped) parts.push(`${r.skipped} already had theirs`);
-      if (r.waiting) parts.push(`${r.waiting} waiting for tomorrow (daily limit)`);
+      if (r.waiting) parts.push(`${r.waiting} queued for tomorrow (daily limit)`);
       if (r.failed) parts.push(`${r.failed} failed`);
-      (r.failed ? toast.warning : toast.success)(parts.join(" · "), { description: r.errors[0], duration: 12000 });
+      (r.failed ? toast.warning : toast.success)(parts.join(" · "), { description: r.errors[0], duration: 15000 });
       router.refresh();
     });
   };
@@ -48,8 +49,7 @@ export function LoginsPanel({ ready, departments, withLogin, total }: { ready: b
         <KeyRoundIcon className="size-4 text-primary" /> Student logins
       </h2>
       <p className="mt-1 text-xs text-muted-foreground">
-        Each student signs in with their email and a random password we email them; they choose their own password on first sign-in. {withLogin} of {total} students
-        with an email have a login.
+        Each student signs in with their email and a random password we email them; they choose their own password on first sign-in. Any students beyond today’s daily limit are emailed automatically tomorrow. {withLogin} of {total} students with an email have a login.
       </p>
 
       <div className="mt-4 grid gap-3 sm:grid-cols-2">

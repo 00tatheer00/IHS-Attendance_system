@@ -119,6 +119,7 @@ export async function sendAttendanceEmails(
   if (!emailConfig().ready) return { ...empty, error: "Email is not set up yet. Add BREVO_API_KEY and EMAIL_FROM_ADDRESS in Vercel." };
 
   let reports = await loadReports(db, opts);
+  if (opts.kind === "weekly") reports = reports.filter((r) => r.courses.some((c) => c.total > 0));
   if (opts.onlyLow || opts.kind === "warning") reports = reports.filter(isLow);
   if (!reports.length) return empty;
 

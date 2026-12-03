@@ -5,6 +5,7 @@ import { assertStaff } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/server";
 import { ensureClasses, mirrorCourses } from "@/lib/class-placement";
 import { sectionForRoll, studentFormOpen } from "@/config/institute";
+import { autoSendStudentLogin } from "@/lib/email/login";
 import { normalizeRoll } from "./roll";
 
 export type InfoFormState =
@@ -13,7 +14,7 @@ export type InfoFormState =
       field?: string;
       /** What the student typed, so the form can be refilled after an error. */
       values?: Record<string, string>;
-      ok?: { name: string; roll: string; department: string; section: string | null; batch: string };
+      ok?: { name: string; roll: string; department: string; section: string | null; batch: string; loginEmailed?: boolean };
     }
   | undefined;
 
@@ -113,8 +114,9 @@ async function submit(fd: FormData): Promise<InfoFormState> {
     });
     if (error) return failure(error);
     await db.from("form_reentry").delete().eq("roll_no", v.roll_no);
+    const loginEmailed = await autoSendStudentLogin(db, v.roll_no);
     revalidatePath("/dashboard", "layout");
-    return { ok: { name: v.full_name, roll: v.roll_no, department: place.department, section: place.section, batch: place.batch } };
+    return { ok: { name: v.full_name, roll: v.roll_no, department: place.department, section: place.section, batch: place.batch, loginEmailed } };
   }
   if (existing.status !== "active" || existing.class.department.is_locked) {
     return { error: `${v.roll_no} is not on the class list. Check the roll number on your ID card, or ask your teacher.`, field: "roll_no" };
@@ -152,9 +154,10 @@ async function submit(fd: FormData): Promise<InfoFormState> {
   if (error) return failure(error);
   if (!done?.length) return { error: `${v.roll_no} has already submitted the form.`, field: "roll_no" };
 
+  const loginEmailed = await autoSendStudentLogin(db, v.roll_no);
   revalidatePath("/dashboard", "layout");
   const c = existing.class;
-  return { ok: { name: v.full_name, roll: v.roll_no, department: c.department.name, section: c.section, batch: c.batch.name } };
+  return { ok: { name: v.full_name, roll: v.roll_no, department: c.department.name, section: c.section, batch: c.batch.name, loginEmailed } };
 }
 
 // ---------- Public: find yourself on the class list ---------------------------
@@ -432,10 +435,12 @@ export async function updateStudentDetails(studentId: string, _: EditInfoState, 
   }
   if (!saved?.length) return { error: "You can only edit students in your own classes." };
 
-  // Their login is their email: keep it in step
+  // Their login is their email: keep it in step, or auto-send one if they don't have a login yet
   if (current.user_id && v.email && v.email !== (current.email ?? "")) {
     const { error: aErr } = await createAdminClient().auth.admin.updateUserById(current.user_id as string, { email: v.email, email_confirm: true });
     if (aErr) return { ok: `Saved, but the login email couldn’t be changed: ${aErr.message}` };
+  } else if (!current.user_id && v.email) {
+    await autoSendStudentLogin(createAdminClient(), v.roll_no);
   }
 
   revalidatePath("/dashboard", "layout");

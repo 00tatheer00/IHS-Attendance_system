@@ -121,6 +121,10 @@ export function AddStudentDialog({ batches, departments, big = false }: Props) {
             <Label htmlFor="phone">Phone</Label>
             <Input id="phone" name="phone" inputMode="tel" />
           </div>
+          <div className="space-y-1.5 sm:col-span-2">
+            <Label htmlFor="email">Email (auto-sends portal login &amp; password)</Label>
+            <Input id="email" name="email" type="email" inputMode="email" autoComplete="off" placeholder="student@example.com" />
+          </div>
           <div className="space-y-1.5">
             <Label htmlFor="batch_id">Batch</Label>
             <NativeSelect id="batch_id" name="batch_id" defaultValue={batches[0]?.id}>
