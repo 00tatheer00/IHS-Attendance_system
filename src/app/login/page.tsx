@@ -15,7 +15,7 @@ export default async function LoginPage() {
 
   return (
     <main className="flex min-h-dvh items-stretch md:items-center md:justify-center md:p-8">
-      <div className="flex w-full flex-col md:max-w-4xl md:flex-row md:overflow-hidden md:rounded-[32px] md:shadow-2xl md:shadow-indigo-950/20">
+      <div className="flex w-full flex-col md:max-w-4xl md:flex-row md:overflow-hidden md:rounded-3xl md:shadow-2xl md:shadow-indigo-950/20">
         {/* Brand panel */}
         <section className="bg-hero relative overflow-hidden px-6 pt-[calc(env(safe-area-inset-top)+2.5rem)] pb-16 text-white md:flex md:w-[45%] md:flex-col md:justify-between md:p-10">
           <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_right,rgb(255_255_255/0.04)_1px,transparent_1px),linear-gradient(to_bottom,rgb(255_255_255/0.04)_1px,transparent_1px)] bg-size-[22px_22px] [mask-image:radial-gradient(ellipse_at_top,black,transparent_75%)]" />
@@ -48,7 +48,7 @@ export default async function LoginPage() {
         </section>
 
         {/* Form */}
-        <section className="relative -mt-8 flex-1 rounded-t-[32px] bg-background px-5 pt-7 pb-[calc(env(safe-area-inset-bottom)+2rem)] md:mt-0 md:flex md:flex-col md:justify-center md:rounded-none md:p-10">
+        <section className="relative -mt-8 flex-1 rounded-t-3xl bg-background px-5 pt-7 pb-[calc(env(safe-area-inset-bottom)+2rem)] md:mt-0 md:flex md:flex-col md:justify-center md:rounded-none md:p-10">
           <div className="page-enter mx-auto w-full max-w-sm">
             <h2 className="text-2xl font-bold tracking-tight">Welcome back</h2>
             <p className="mt-1 mb-6 text-sm text-muted-foreground">Sign in with your email and password.</p>

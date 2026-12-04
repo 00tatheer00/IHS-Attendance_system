@@ -92,7 +92,7 @@
   --chart-3: oklch(0.78 0.15 72);
   --chart-4: oklch(0.47 0.2 275);
   --chart-5: oklch(0.7 0.02 265);
-  --radius: 0.875rem;
+  --radius: 0.5rem;
   --sidebar: oklch(1 0 0);
   --sidebar-foreground: oklch(0.21 0.03 268);
   --sidebar-primary: oklch(0.47 0.2 275);

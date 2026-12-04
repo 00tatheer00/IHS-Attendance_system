@@ -19,7 +19,7 @@ export default async function PublicHome() {
   return (
     <div className="space-y-6">
       {/* Hero */}
-      <section className="bg-hero relative overflow-hidden rounded-[28px] p-6 text-white shadow-2xl shadow-indigo-950/25">
+      <section className="bg-hero relative overflow-hidden rounded-3xl p-6 text-white shadow-2xl shadow-indigo-950/25">
         <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_right,rgb(255_255_255/0.04)_1px,transparent_1px),linear-gradient(to_bottom,rgb(255_255_255/0.04)_1px,transparent_1px)] bg-size-[22px_22px] [mask-image:radial-gradient(ellipse_at_top_right,black,transparent_70%)]" />
         <div className="relative">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-xs font-medium ring-1 ring-white/15 backdrop-blur">
@@ -67,7 +67,7 @@ async function StudentFormPage() {
   ]);
   return (
     <div className="space-y-5">
-      <section className="bg-hero relative overflow-hidden rounded-[28px] p-6 pb-14 text-white shadow-2xl shadow-indigo-950/25">
+      <section className="bg-hero relative overflow-hidden rounded-3xl p-6 pb-14 text-white shadow-2xl shadow-indigo-950/25">
         <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_right,rgb(255_255_255/0.04)_1px,transparent_1px),linear-gradient(to_bottom,rgb(255_255_255/0.04)_1px,transparent_1px)] bg-size-[22px_22px] [mask-image:radial-gradient(ellipse_at_top_right,black,transparent_70%)]" />
         <div className="relative">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-xs font-medium ring-1 ring-white/15 backdrop-blur">

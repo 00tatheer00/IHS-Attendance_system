@@ -111,7 +111,7 @@ export default async function StatusPage({ searchParams }: { searchParams: Promi
 function Header() {
   return (
     <div>
-      <section className="bg-hero relative overflow-hidden rounded-[28px] p-6 pb-14 text-white shadow-2xl shadow-indigo-950/25">
+      <section className="bg-hero relative overflow-hidden rounded-3xl p-6 pb-14 text-white shadow-2xl shadow-indigo-950/25">
         <div className="relative">
           <h1 className="text-2xl leading-tight font-bold tracking-tight">Has my form been received?</h1>
           <p className="mt-1 text-sm text-indigo-100/80">Pick your department and find your roll number.</p>

@@ -73,7 +73,7 @@ export default async function DashboardHome() {
 
   return (
     <>
-      <section className="bg-hero relative mb-5 overflow-hidden rounded-[28px] p-5 text-white shadow-2xl shadow-indigo-950/25">
+      <section className="bg-hero relative mb-5 overflow-hidden rounded-3xl p-5 text-white shadow-2xl shadow-indigo-950/25">
         <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_right,rgb(255_255_255/0.04)_1px,transparent_1px),linear-gradient(to_bottom,rgb(255_255_255/0.04)_1px,transparent_1px)] bg-size-[22px_22px] [mask-image:radial-gradient(ellipse_at_top_right,black,transparent_70%)]" />
         <div className="relative">
           <div className="flex items-start justify-between gap-3">

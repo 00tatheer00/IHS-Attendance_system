@@ -41,7 +41,7 @@ export default async function PortalHome() {
       <LiveRefresh studentId={student.id} />
 
       {/* Profile banner */}
-      <section className={cn("relative overflow-hidden rounded-[28px] px-5 pt-5 pb-20 text-white shadow-xl shadow-black/15", theme.hero)}>
+      <section className={cn("relative overflow-hidden rounded-3xl px-5 pt-5 pb-20 text-white shadow-xl shadow-black/15", theme.hero)}>
         <div className="pointer-events-none absolute -top-16 -right-10 size-56 rounded-full bg-white/15 blur-3xl" />
         <p className="relative text-sm text-white/80">{greeting()} 👋</p>
         <div className="relative mt-3 flex items-center gap-4">
