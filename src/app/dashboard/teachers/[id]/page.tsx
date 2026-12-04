@@ -33,8 +33,10 @@ export default async function TeacherPage({ params }: { params: Promise<{ id: st
   // Only the owner manages logins; an admin’s details can be edited by the owner or by that admin
   const canEditProfile = owner || isSelf || role !== "admin";
 
-  const courses = offerings.filter((o) => o.teacher.id === teacher.id);
-  const others = offerings.filter((o) => o.teacher.id !== teacher.id);
+  const ownCourses = offerings.filter((o) => o.teacher.id === teacher.id);
+  const allAccess = role === "admin" && ownCourses.length === 0;
+  const courses = allAccess ? offerings : ownCourses;
+  const others = allAccess ? [] : offerings.filter((o) => o.teacher.id !== teacher.id);
   const initials = teacher.full_name.split(" ").filter(Boolean).slice(0, 2).map((p: string) => p[0]).join("").toUpperCase();
 
   return (
@@ -78,9 +80,17 @@ export default async function TeacherPage({ params }: { params: Promise<{ id: st
 
         <section className="surface rounded-3xl p-5 lg:col-span-2">
           <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <h2 className="flex items-center gap-1.5 font-semibold">
-              <BookOpenIcon className="size-4 text-muted-foreground" /> {courses.length} course{courses.length === 1 ? "" : "s"}
-            </h2>
+            <div>
+              <h2 className="flex items-center gap-1.5 font-semibold">
+                <BookOpenIcon className="size-4 text-muted-foreground" />{" "}
+                {allAccess ? `All ${courses.length} courses · all departments (Admin)` : `${courses.length} course${courses.length === 1 ? "" : "s"}`}
+              </h2>
+              {allAccess && (
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Admin access — sees and manages all departments, courses, and student details without moving courses from their teachers.
+                </p>
+              )}
+            </div>
             {owner && others.length > 0 && (
               <AddCourseSelect
                 teacherId={teacher.id}
@@ -99,11 +109,15 @@ export default async function TeacherPage({ params }: { params: Promise<{ id: st
                       {o.subject.name} · {shortClassName(o.class)}
                     </span>
                   </div>
-                  {owner && (
-                    <div className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
-                      Move to
-                      <CourseTeacherSelect offeringId={o.id} teacherId={teacher.id} teachers={teachers ?? []} />
-                    </div>
+                  {allAccess ? (
+                    <span className="shrink-0 text-xs text-muted-foreground">Teacher: {o.teacher.full_name}</span>
+                  ) : (
+                    owner && (
+                      <div className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
+                        Move to
+                        <CourseTeacherSelect offeringId={o.id} teacherId={teacher.id} teachers={teachers ?? []} />
+                      </div>
+                    )
                   )}
                 </li>
               ))}

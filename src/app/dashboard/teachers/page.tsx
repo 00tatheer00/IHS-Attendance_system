@@ -33,8 +33,10 @@ export default async function TeachersPage() {
       />
       <div className="stagger grid gap-3 md:grid-cols-2">
         {(teachers ?? []).map((t) => {
-          const courses = offerings.filter((o) => o.teacher.id === t.id);
+          const ownCourses = offerings.filter((o) => o.teacher.id === t.id);
           const role = t.user_id ? roleOf.get(t.user_id) : undefined;
+          const allAccess = role === "admin" && ownCourses.length === 0;
+          const courses = allAccess ? offerings : ownCourses;
           const initials = t.full_name.split(" ").filter(Boolean).slice(0, 2).map((p: string) => p[0]).join("").toUpperCase();
           return (
             <div key={t.id} className="surface lift flex flex-col rounded-3xl p-4">
@@ -65,7 +67,8 @@ export default async function TeachersPage() {
               </div>
               <div className="mt-4 border-t pt-3">
                 <div className="mb-2 flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-                  <BookOpenIcon className="size-3.5" /> {courses.length} course{courses.length === 1 ? "" : "s"}
+                  <BookOpenIcon className="size-3.5" />{" "}
+                  {allAccess ? `All ${courses.length} courses · all departments (Admin)` : `${courses.length} course${courses.length === 1 ? "" : "s"}`}
                 </div>
                 {courses.length ? (
                   <div className="flex flex-wrap gap-1.5">
