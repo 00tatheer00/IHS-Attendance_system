@@ -25,7 +25,7 @@ function greeting() {
 }
 
 export default async function PortalHome() {
-  const { supabase, student } = await getPortalStudent();
+  const { supabase, student, accessToken } = await getPortalStudent();
   const [att, [card]] = await Promise.all([getStudentAttendance(supabase, student.id), toCardStudents(supabase, [student])]);
   const counted = att.total.present + att.total.absent;
   const need = classesNeeded(att.total.present, counted, MIN_ATTENDANCE_PCT);
@@ -38,7 +38,7 @@ export default async function PortalHome() {
 
   return (
     <div className="space-y-5">
-      <LiveRefresh studentId={student.id} />
+      <LiveRefresh studentId={student.id} accessToken={accessToken} />
 
       {/* Profile banner */}
       <section className={cn("relative overflow-hidden rounded-3xl px-5 pt-5 pb-20 text-white shadow-xl shadow-black/15", theme.hero)}>
@@ -92,7 +92,7 @@ export default async function PortalHome() {
 
       {/* Quick links */}
       <div className="grid grid-cols-2 gap-3">
-        <Link href="/portal/card" className="surface lift pressable flex items-center gap-3 rounded-2xl p-3.5">
+        <Link href="/portal/card" prefetch={false} className="surface lift pressable flex items-center gap-3 rounded-2xl p-3.5">
           <span className={cn("flex size-10 items-center justify-center rounded-xl text-white", theme.solid)}>
             <ContactRoundIcon className="size-5" />
           </span>
@@ -101,7 +101,7 @@ export default async function PortalHome() {
             <span className="block truncate text-xs text-muted-foreground">View & download</span>
           </span>
         </Link>
-        <Link href="/portal/history" className="surface lift pressable flex items-center gap-3 rounded-2xl p-3.5">
+        <Link href="/portal/history" prefetch={false} className="surface lift pressable flex items-center gap-3 rounded-2xl p-3.5">
           <span className="flex size-10 items-center justify-center rounded-xl bg-linear-to-br from-indigo-500 to-indigo-600 text-white">
             <CalendarCheck2Icon className="size-5" />
           </span>
@@ -172,7 +172,7 @@ export default async function PortalHome() {
         <div className="mb-2 flex items-center justify-between px-1">
           <h2 className="text-sm font-semibold">Recent classes</h2>
           {att.history.length > 5 && (
-            <Link href="/portal/history" className="flex items-center text-sm font-medium text-brand">
+            <Link href="/portal/history" prefetch={false} className="flex items-center text-sm font-medium text-brand">
               See all <ChevronRightIcon className="size-4" />
             </Link>
           )}

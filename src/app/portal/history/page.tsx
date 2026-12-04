@@ -10,7 +10,7 @@ import { LiveRefresh } from "../live-refresh";
 export const metadata: Metadata = { title: "History" };
 
 export default async function PortalHistory() {
-  const { supabase, student } = await getPortalStudent();
+  const { supabase, student, accessToken } = await getPortalStudent();
   const att = await getStudentAttendance(supabase, student.id);
   const codes = new Map(att.courses.map((c) => [c.offering_id, c.subject_code]));
 
@@ -20,7 +20,7 @@ export default async function PortalHistory() {
 
   return (
     <div className="space-y-5">
-      <LiveRefresh studentId={student.id} />
+      <LiveRefresh studentId={student.id} accessToken={accessToken} />
       <div>
         <h1 className="text-xl font-semibold tracking-tight">Attendance history</h1>
         <p className="text-sm text-muted-foreground">

@@ -77,7 +77,7 @@ export function PortalNav() {
         {NAV.map(({ href, label, icon: Icon }) => {
           const active = href === "/portal" ? pathname === href : pathname.startsWith(href);
           return (
-            <Link key={href} href={href} className="group flex flex-col items-center gap-0.5 py-1 active:scale-95">
+            <Link key={href} href={href} prefetch={false} className="group flex flex-col items-center gap-0.5 py-1 active:scale-95">
               <span
                 className={cn(
                   "flex h-8 w-16 items-center justify-center rounded-full transition-all duration-300",

@@ -1,4 +1,5 @@
 import { createServerClient } from "@supabase/ssr";
+import { isAuthRetryableFetchError } from "@supabase/supabase-js";
 import { NextResponse, type NextRequest } from "next/server";
 
 /**
@@ -25,12 +26,22 @@ export async function proxy(request: NextRequest) {
     },
   });
 
-  const { data } = await supabase.auth.getClaims();
+  const { data, error } = await supabase.auth.getClaims();
   const signedIn = Boolean(data?.claims);
   const path = request.nextUrl.pathname;
   const isProtected = path.startsWith("/dashboard") || path.startsWith("/portal") || path.startsWith("/scan");
 
   if (!signedIn && isProtected) {
+    const hasAuthCookie = request.cookies.getAll().some((c) => /-auth-token(?:\.\d+)?$/.test(c.name) && Boolean(c.value));
+    const isPrefetch =
+      request.headers.get("next-router-prefetch") === "1" || request.headers.get("purpose") === "prefetch";
+
+    // Never drop a signed-in user to /login on a transient network error or
+    // prefetch request (which would poison the client router cache for that link).
+    if (hasAuthCookie && (isPrefetch || (error && isAuthRetryableFetchError(error)))) {
+      return response;
+    }
+
     const login = request.nextUrl.clone();
     login.pathname = "/login";
     login.search = "";

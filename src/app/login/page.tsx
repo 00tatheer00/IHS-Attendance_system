@@ -9,7 +9,7 @@ import { LoginForm } from "./login-form";
 
 export const metadata: Metadata = { title: "Sign in" };
 
-export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string; reason?: string }> }) {
   if (!process.env.NEXT_PUBLIC_SUPABASE_URL) redirect("/setup");
   const sp = await searchParams;
   const viewer = await getViewer();
@@ -56,6 +56,14 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           <div className="page-enter mx-auto w-full max-w-sm">
             <h2 className="text-2xl font-bold tracking-tight">Welcome back</h2>
             <p className="mt-1 mb-6 text-sm text-muted-foreground">Sign in with your email and password.</p>
+            {sp.reason === "other-device" && !viewer && (
+              <div role="status" className="mb-4 rounded-2xl border border-amber-500/35 bg-amber-500/10 px-4 py-3 text-xs text-amber-900 dark:text-amber-200">
+                <p className="font-semibold">Signed out on this device</p>
+                <p className="mt-0.5 opacity-90">
+                  Your account was opened on another device. Only one device can stay signed in at a time — sign in again to use this device instead.
+                </p>
+              </div>
+            )}
             {viewer && sp.error === "no-student" ? (
               <div className="space-y-4 rounded-2xl border border-destructive/30 bg-destructive/5 p-4 text-sm">
                 <p className="font-semibold text-destructive">Student record not found</p>

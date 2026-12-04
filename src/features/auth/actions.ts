@@ -1,7 +1,10 @@
 "use server";
+import { randomUUID } from "node:crypto";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { createAdminClient, createClient } from "@/lib/supabase/server";
+import { STUDENT_SESSION_COOKIE } from "@/lib/auth";
 import { studentEmail } from "@/config/institute";
 import { sendStudentLogins } from "@/lib/email/login";
 
@@ -40,6 +43,23 @@ export async function signIn(_: FormState, formData: FormData): Promise<FormStat
     return { error: "This account has no profile. Ask your teacher to set it up." };
   }
   if (profile.role === "student") {
+    const sessionId = randomUUID();
+    const admin = createAdminClient();
+    const { error: sessErr } = await admin
+      .from("profiles")
+      .update({ active_session_id: sessionId })
+      .eq("id", data.user.id);
+    if (!sessErr) {
+      const store = await cookies();
+      store.set(STUDENT_SESSION_COOKIE, sessionId, {
+        httpOnly: true,
+        sameSite: "lax",
+        secure: process.env.NODE_ENV === "production",
+        path: "/",
+        maxAge: 60 * 60 * 24 * 365,
+      });
+      await supabase.auth.signOut({ scope: "others" }).catch(() => {});
+    }
     redirect(profile.must_change_password ? "/portal/password" : "/portal");
   }
   redirect("/dashboard");
@@ -47,7 +67,8 @@ export async function signIn(_: FormState, formData: FormData): Promise<FormStat
 
 export async function signOut() {
   const supabase = await createClient();
-  await supabase.auth.signOut();
+  await supabase.auth.signOut({ scope: "local" }).catch(() => {});
+  (await cookies()).delete(STUDENT_SESSION_COOKIE);
   redirect("/login");
 }
 

@@ -8,6 +8,7 @@ export interface Profile {
   role: Role;
   full_name: string;
   must_change_password: boolean;
+  active_session_id?: string | null;
 }
 
 export interface Department {
