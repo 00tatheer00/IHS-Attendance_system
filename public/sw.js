@@ -1,15 +1,21 @@
 /* IHS Attendance service worker.
- * - Static assets (/_next/static, icons, wasm): cache-first (they are content-hashed or versioned).
- * - Page navigations: network-first, falling back to the last cached copy, then /offline.
- * - Supabase API calls are never cached (attendance data must be live).
+ * - Static assets (/_next/static, icons, wasm, pdfjs): cache-first (content-hashed or versioned).
+ * - Public non-auth pages (/, /status): network-first, falling back to cached copy or /offline.
+ * - Authenticated, API, and redirecting routes (/portal, /login, /dashboard, /scan, /d, /s):
+ *   pass straight through to the browser so redirects never break on iOS/Safari/in-app browsers.
  */
-const VERSION = "v1";
+const VERSION = "v2";
 const STATIC = `static-${VERSION}`;
 const PAGES = `pages-${VERSION}`;
-const PRECACHE = ["/offline", "/icons/icon-192.png", "/ihs-logo.png", "/wasm/zxing_reader.wasm"];
+const PRECACHE = ["/offline", "/icons/icon-192.png", "/ihs-logo.png"];
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(STATIC).then((c) => c.addAll(PRECACHE)).then(() => self.skipWaiting()));
+  event.waitUntil(
+    caches
+      .open(STATIC)
+      .then((c) => Promise.allSettled(PRECACHE.map((url) => c.add(url))))
+      .then(() => self.skipWaiting()),
+  );
 });
 
 self.addEventListener("activate", (event) => {
@@ -31,6 +37,8 @@ self.addEventListener("fetch", (event) => {
     url.pathname.startsWith("/_next/static/") ||
     url.pathname.startsWith("/icons/") ||
     url.pathname.startsWith("/wasm/") ||
+    url.pathname.startsWith("/pdfjs/") ||
+    url.pathname === "/pdf.worker.min.mjs" ||
     url.pathname === "/ihs-logo.png" ||
     url.pathname.startsWith("/avatars/");
 
@@ -40,7 +48,7 @@ self.addEventListener("fetch", (event) => {
         (hit) =>
           hit ||
           fetch(request).then((res) => {
-            if (res.ok) caches.open(STATIC).then((c) => c.put(request, res.clone()));
+            if (res.ok && res.type === "basic") caches.open(STATIC).then((c) => c.put(request, res.clone()));
             return res;
           }),
       ),
@@ -48,14 +56,19 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  if (request.mode === "navigate") {
+  // Only handle public static-shell navigations offline; never intercept auth/portal/redirecting routes.
+  const isPublicPage = url.pathname === "/" || url.pathname === "/status" || url.pathname === "/offline";
+  if (request.mode === "navigate" && isPublicPage) {
     event.respondWith(
       fetch(request)
         .then((res) => {
-          if (res.ok && !res.redirected) caches.open(PAGES).then((c) => c.put(request, res.clone()));
+          if (res.ok && !res.redirected && res.type === "basic") caches.open(PAGES).then((c) => c.put(request, res.clone()));
           return res;
         })
-        .catch(() => caches.match(request).then((hit) => hit || caches.match("/offline"))),
+        .catch(async () => {
+          const hit = (await caches.match(request)) || (await caches.match("/offline"));
+          return hit || new Response("You are offline. Please check your internet connection.", { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+        }),
     );
   }
 });

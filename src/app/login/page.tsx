@@ -2,16 +2,20 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { CalendarCheckIcon, ContactRoundIcon, MailIcon } from "lucide-react";
 import { getViewer } from "@/lib/auth";
+import { signOut } from "@/features/auth/actions";
 import { BrandMark } from "@/components/brand/brand";
 import { INSTITUTE } from "@/config/institute";
 import { LoginForm } from "./login-form";
 
 export const metadata: Metadata = { title: "Sign in" };
 
-export default async function LoginPage() {
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   if (!process.env.NEXT_PUBLIC_SUPABASE_URL) redirect("/setup");
+  const sp = await searchParams;
   const viewer = await getViewer();
-  if (viewer) redirect(viewer.profile.role === "student" ? "/portal" : "/dashboard");
+  if (viewer && !(viewer.profile.role === "student" && sp.error === "no-student")) {
+    redirect(viewer.profile.role === "student" ? "/portal" : "/dashboard");
+  }
 
   return (
     <main className="flex min-h-dvh items-stretch md:items-center md:justify-center md:p-8">
@@ -52,7 +56,21 @@ export default async function LoginPage() {
           <div className="page-enter mx-auto w-full max-w-sm">
             <h2 className="text-2xl font-bold tracking-tight">Welcome back</h2>
             <p className="mt-1 mb-6 text-sm text-muted-foreground">Sign in with your email and password.</p>
-            <LoginForm />
+            {viewer && sp.error === "no-student" ? (
+              <div className="space-y-4 rounded-2xl border border-destructive/30 bg-destructive/5 p-4 text-sm">
+                <p className="font-semibold text-destructive">Student record not found</p>
+                <p className="text-muted-foreground">
+                  This login isn’t linked to an active student record right now. Sign out and try again, or contact your teacher.
+                </p>
+                <form action={signOut}>
+                  <button type="submit" className="h-10 w-full rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground">
+                    Sign out
+                  </button>
+                </form>
+              </div>
+            ) : (
+              <LoginForm />
+            )}
           </div>
         </section>
       </div>

@@ -26,21 +26,27 @@ export function AttendanceHistory({
       </div>
     );
   }
-  const groups = Object.groupBy(items, (i) => i.session.session_date.slice(0, 7));
+  const groups = new Map<string, HistoryItem[]>();
+  for (const item of items) {
+    const m = item.session.session_date.slice(0, 7);
+    const list = groups.get(m);
+    if (list) list.push(item);
+    else groups.set(m, [item]);
+  }
   return (
     <div className={cn("space-y-5", className)}>
-      {Object.entries(groups).map(([month, list]) => {
-        const present = list!.filter((i) => i.status === "present").length;
+      {[...groups.entries()].map(([month, list]) => {
+        const present = list.filter((i) => i.status === "present").length;
         return (
           <section key={month}>
             <div className="mb-2 flex items-baseline justify-between px-1">
               <h3 className="text-sm font-medium">{monthFmt.format(new Date(`${month}-01T00:00:00Z`))}</h3>
               <span className="tabular text-xs text-muted-foreground">
-                {present}/{list!.length} present
+                {present}/{list.length} present
               </span>
             </div>
             <ul className="divide-y overflow-hidden surface rounded-2xl">
-              {list!.map((i) => (
+              {list.map((i) => (
                 <li key={i.id} className="flex items-center gap-3 px-4 py-3">
                   <div
                     className={cn(

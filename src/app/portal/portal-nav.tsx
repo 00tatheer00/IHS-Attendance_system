@@ -20,7 +20,8 @@ export function PortalHeader({ name }: { name: string }) {
   const handleSignOut = () =>
     startSignOut(async () => {
       try {
-        await caches.delete("pages-v1"); // don't leave cached pages on shared phones
+        const keys = await caches.keys();
+        await Promise.all(keys.filter((k) => k.startsWith("pages-")).map((k) => caches.delete(k))); // don't leave cached pages on shared phones
       } catch {}
       await signOut();
     });

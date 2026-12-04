@@ -9,7 +9,7 @@ export async function getPortalStudent() {
   const viewer = await requireStudent();
   if (viewer.profile.must_change_password) redirect("/portal/password");
   const { data } = await viewer.supabase.from("students").select(STUDENT_SELECT).eq("user_id", viewer.userId).maybeSingle();
-  if (!data) redirect("/login");
+  if (!data) redirect("/login?error=no-student");
   return { ...viewer, student: data as unknown as StudentWithClass };
 }
 
