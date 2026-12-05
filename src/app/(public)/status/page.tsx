@@ -99,7 +99,7 @@ export default async function StatusPage({ searchParams }: { searchParams: Promi
       <StatusList rows={list} initialQuery={sp.q?.slice(0, 30) ?? ""} />
       <p className="text-center text-xs text-muted-foreground">
         Not received?{" "}
-        <Link href="/" className="font-medium text-primary hover:underline">
+        <Link href="/form" className="font-medium text-primary hover:underline">
           Fill in the form
         </Link>
         . Not on the list at all? The form will add you.
@@ -116,7 +116,7 @@ function Header() {
           <h1 className="text-2xl leading-tight font-bold tracking-tight">Has my form been received?</h1>
           <p className="mt-1 text-sm text-indigo-100/80">Pick your department and find your roll number.</p>
           <Link
-            href="/"
+            href="/form"
             className="pressable mt-4 inline-flex h-9 items-center gap-1.5 rounded-full bg-white px-3.5 text-sm font-semibold text-indigo-950 shadow-sm hover:bg-white/90"
           >
             <ClipboardPenIcon className="size-4" /> Fill in the form

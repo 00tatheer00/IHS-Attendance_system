@@ -41,7 +41,7 @@ export function WhatsAppPendingButton({ groups, heading, label, size }: { groups
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const total = groups.reduce((n, g) => n + g.students.length, 0);
-  const text = open ? buildMessage(groups, heading, `${window.location.origin}/`) : "";
+  const text = open ? buildMessage(groups, heading, `${window.location.origin}/form`) : "";
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>

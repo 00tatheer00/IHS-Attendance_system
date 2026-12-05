@@ -132,11 +132,11 @@ export async function sendStudentLogins(
     .sort((a, b) => a.roll_no.localeCompare(b.roll_no, undefined, { numeric: true }));
   if (!students.length) return empty;
 
-  // Bulk sends (and auto-sends for new students) skip students who already got their login or already have an account
+  // Bulk sends (and auto-sends for new students) skip students whose login email was actually delivered.
+  // (An account can exist without a delivered email, e.g. when sending failed — those still get one.)
   const skipExisting = !opts.roll || !!opts.onlyIfNew;
   const done = new Set<string>();
   if (skipExisting) {
-    for (const s of students) if (s.user_id) done.add(s.id);
     for (let i = 0; i < students.length; i += 150) {
       const { data: logs, error: lErr } = await db
         .from("email_log")

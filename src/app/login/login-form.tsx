@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { forgotPassword, signIn } from "@/features/auth/actions";
 
-export function LoginForm() {
+export function LoginForm({ showFormLink = true }: { showFormLink?: boolean } = {}) {
   const [state, action, pending] = useActionState(signIn, undefined);
   const [forgot, setForgot] = useState(false);
   const [show, setShow] = useState(false);
@@ -57,13 +57,15 @@ export function LoginForm() {
         <p className="text-center text-xs text-muted-foreground">Students who received an email: sign in with your emailed username (email) and password.</p>
       </form>
 
-      <Link href="/" className="surface lift flex items-center justify-between rounded-2xl px-4 py-3.5 text-sm transition-colors hover:bg-muted/50">
+      {showFormLink && (
+      <Link href="/form" className="surface lift flex items-center justify-between rounded-2xl px-4 py-3.5 text-sm transition-colors hover:bg-muted/50">
         <span>
           <span className="block font-medium">Haven’t filled in the student form?</span>
           <span className="text-muted-foreground">Fill it in or check whether your data was received.</span>
         </span>
         <ArrowRightIcon className="size-4 shrink-0 text-brand" />
       </Link>
+      )}
     </div>
   );
 }

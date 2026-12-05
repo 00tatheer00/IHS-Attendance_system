@@ -1,0 +1,58 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { ArrowRightIcon, ClipboardCheckIcon, ClipboardPenIcon, LogInIcon } from "lucide-react";
+import { createAdminClient } from "@/lib/supabase/server";
+import { FormCountdown } from "@/components/common/countdown";
+import { StudentInfoForm } from "../student-info-form";
+
+export const metadata: Metadata = { title: "Student information form" };
+
+/** The one-time student information form (for students who haven\u2019t filled it yet). */
+export default async function StudentFormPage() {
+  const db = createAdminClient();
+  const [{ data: departments }, { data: batches }] = await Promise.all([
+    db.from("departments").select("code, name, has_sections, is_locked").order("name"),
+    db.from("batches").select("intake_code, name"),
+  ]);
+  return (
+    <div className="space-y-5">
+      <section className="bg-hero relative overflow-hidden rounded-3xl p-6 pb-14 text-white shadow-2xl shadow-indigo-950/25">
+        <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_right,rgb(255_255_255/0.04)_1px,transparent_1px),linear-gradient(to_bottom,rgb(255_255_255/0.04)_1px,transparent_1px)] bg-size-[22px_22px] [mask-image:radial-gradient(ellipse_at_top_right,black,transparent_70%)]" />
+        <div className="relative">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-xs font-medium ring-1 ring-white/15 backdrop-blur">
+            <ClipboardPenIcon className="size-3.5 text-amber-300" /> Takes 2 minutes
+          </span>
+          <h1 className="mt-3 text-2xl leading-tight font-bold tracking-tight sm:text-3xl">Student information form</h1>
+          <p className="mt-1 text-sm text-indigo-100/80">Fill in your details once. Your department is picked from your roll number.</p>
+          <Link
+            href="/status"
+            className="pressable mt-4 inline-flex h-9 items-center gap-1.5 rounded-full bg-white px-3.5 text-sm font-semibold text-indigo-950 shadow-sm hover:bg-white/90"
+          >
+            <ClipboardCheckIcon className="size-4" /> Check if your data is received
+          </Link>
+        </div>
+      </section>
+      <FormCountdown className="relative z-10 mx-2 -mt-14" />
+      <div className="surface flex flex-col gap-3 rounded-2xl border-indigo-200/80 bg-indigo-50/70 p-4 sm:flex-row sm:items-center dark:border-indigo-900/60 dark:bg-indigo-950/30">
+        <div className="flex min-w-0 flex-1 items-start gap-3">
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-white">
+            <LogInIcon className="size-5" />
+          </span>
+          <div className="min-w-0">
+            <p className="text-sm font-semibold text-foreground">Already received your login email?</p>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              Students who received an email should sign in to their account using their emailed username (email) and password.
+            </p>
+          </div>
+        </div>
+        <Link
+          href="/login"
+          className="pressable inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-4 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700"
+        >
+          Sign in <ArrowRightIcon className="size-4" />
+        </Link>
+      </div>
+      <StudentInfoForm departments={departments ?? []} batches={batches ?? []} />
+    </div>
+  );
+}
