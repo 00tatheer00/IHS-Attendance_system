@@ -21,11 +21,10 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { StudentAvatar } from "@/components/students/student-avatar";
-import { createClient } from "@/lib/supabase/client";
 import { createQrDetector, type Detector } from "@/features/scanner/qr-detector";
 import { feedback, unlockAudio, type FeedbackKind } from "@/features/scanner/feedback";
 import { offlineQueue, type QueuedMark } from "@/features/scanner/offline-queue";
-import { closeSession } from "@/features/sessions/actions";
+import { closeSession, saveScans } from "@/features/sessions/actions";
 import { QR_PREFIX } from "@/config/institute";
 import type { Gender, SessionStatus } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -51,9 +50,6 @@ interface Flash {
 const SAME_CARD_COOLDOWN = 2500; // ms — ignore the same card while it's still in front of the camera
 const SCAN_INTERVAL = 80;
 
-/** Errors from supabase-js that mean "could not reach the server" (vs. a real rejection). */
-const isNetworkError = (e: { message?: string } | null) =>
-  !navigator.onLine || /fetch|network|load failed|timeout/i.test(e?.message ?? "");
 
 export function Scanner({
   sessionId,
@@ -69,7 +65,6 @@ export function Scanner({
   roster: Student[];
 }) {
   const router = useRouter();
-  const supabase = useMemo(() => createClient(), []);
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const detectorRef = useRef<Detector | null>(null);
@@ -83,6 +78,7 @@ export function Scanner({
   const [phase, setPhase] = useState<"idle" | "starting" | "running" | "denied">("idle");
   const [facing, setFacing] = useState<"environment" | "user">("environment");
   const [pending, setPending] = useState(0);
+  const [signedOut, setSignedOut] = useState(false);
   const online = useOnline();
   const [manualOpen, setManualOpen] = useState(false);
   const [finishing, setFinishing] = useState(false);
@@ -106,19 +102,28 @@ export function Scanner({
     } catch {}
   }, [sessionId]);
 
-  const send = useCallback(
-    async (m: QueuedMark): Promise<"ok" | "network" | { reject: string }> => {
-      const { data, error } =
-        m.kind === "qr"
-          ? await supabase.rpc("mark_attendance", { p_session: m.session, p_token: m.token, p_marked_at: m.at })
-          : await supabase.rpc("set_attendance_status", { p_session: m.session, p_student: m.student, p_status: "present", p_note: null });
-      if (error) return isNetworkError(error) ? "network" : { reject: error.message };
-      const result = (data as { result?: string } | null)?.result;
-      if (m.kind === "qr" && result && !["marked", "already"].includes(result)) return { reject: result };
-      return "ok";
-    },
-    [supabase],
-  );
+  /**
+   * Saves one mark through the server. "network" = keep it on this phone and retry
+   * (no internet, server busy, or sign-in expired) — only a real answer from the
+   * database rejects a mark.
+   */
+  const send = useCallback(async (m: QueuedMark): Promise<"ok" | "network" | { reject: string }> => {
+    const { id: _id, ...mark } = m;
+    void _id;
+    let r;
+    try {
+      [r] = await saveScans([mark]);
+    } catch {
+      return "network";
+    }
+    if (!r || r === "retry") return "network";
+    if (r === "auth") {
+      setSignedOut(true);
+      return "network";
+    }
+    setSignedOut(false);
+    return r;
+  }, []);
 
   const flush = useCallback(async () => {
     if (flushing.current) return;
@@ -286,7 +291,13 @@ export function Scanner({
       <header className="relative z-10 flex items-center gap-3 px-4 pt-[max(env(safe-area-inset-top),1rem)] pb-3">
         <Link
           href={`/dashboard/sessions/${sessionId}`}
-          onClick={stopCamera}
+          onClick={(e) => {
+            if (pending > 0 && !confirm(`${pending} scan(s) are not saved yet. They stay on this phone and are sent when you open this class again. Leave anyway?`)) {
+              e.preventDefault();
+              return;
+            }
+            stopCamera();
+          }}
           className="flex size-10 items-center justify-center rounded-full bg-white/10 backdrop-blur hover:bg-white/20"
           aria-label="Close scanner"
         >
@@ -307,6 +318,22 @@ export function Scanner({
           <span className="tabular text-sm text-white/60">/{total}</span>
         </div>
       </header>
+
+      {(pending > 0 || signedOut) && (
+        <div className="relative z-10 mx-4 mb-2 flex items-center gap-2 rounded-xl bg-amber-500 px-3 py-2 text-sm font-semibold text-amber-950 shadow-lg">
+          <CloudUploadIcon className="size-4 shrink-0" />
+          <span className="min-w-0 flex-1">
+            {signedOut
+              ? `Your sign-in has expired — ${pending} scan(s) are saved on this phone.`
+              : `${pending} scan(s) not saved yet — keep this page open${online ? "" : " and turn on internet"}.`}
+          </span>
+          {signedOut && (
+            <a href="/login" target="_blank" rel="noopener noreferrer" className="shrink-0 rounded-lg bg-amber-950 px-2.5 py-1 text-xs text-white">
+              Sign in
+            </a>
+          )}
+        </div>
+      )}
 
       {/* progress */}
       <div className="relative z-10 mx-4 h-1 overflow-hidden rounded-full bg-white/15">

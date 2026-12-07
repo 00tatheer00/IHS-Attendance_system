@@ -4,7 +4,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { createAdminClient, createClient } from "@/lib/supabase/server";
-import { STUDENT_SESSION_COOKIE } from "@/lib/auth";
+import { STUDENT_SESSION_COOKIE, getViewer } from "@/lib/auth";
 import { studentEmail } from "@/config/institute";
 import { sendStudentLogins } from "@/lib/email/login";
 
@@ -82,10 +82,16 @@ const passwordSchema = z
 export async function changePassword(_: FormState, formData: FormData): Promise<FormState> {
   const parsed = passwordSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: parsed.error.issues[0]?.message };
-  const supabase = await createClient();
-  const { error } = await supabase.auth.updateUser({ password: parsed.data.password });
+  // Identify the user from their session (the profile read is checked by the
+  // database), then change the password with the admin API. This doesn't depend
+  // on the browser's refresh token, which may have been rotated or revoked —
+  // the cause of "Auth session missing" on the first-login password page.
+  const viewer = await getViewer();
+  if (!viewer) return { error: "Your sign-in has expired. Please sign in again with the password from your email." };
+  const admin = createAdminClient();
+  const { error } = await admin.auth.admin.updateUserById(viewer.userId, { password: parsed.data.password });
   if (error) return { error: error.message };
-  await supabase.rpc("password_changed");
+  await admin.from("profiles").update({ must_change_password: false }).eq("id", viewer.userId);
   return { ok: true };
 }
 

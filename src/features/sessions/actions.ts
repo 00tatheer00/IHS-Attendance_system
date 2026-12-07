@@ -3,7 +3,7 @@ import { invalidatePublic } from "@/lib/public";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { assertStaff, isOwner } from "@/lib/auth";
+import { assertStaff, getViewer, isOwner } from "@/lib/auth";
 import { todayPK } from "@/lib/format";
 
 const startSchema = z.object({
@@ -173,4 +173,52 @@ export async function deleteDayAttendance(input: { department_id: string; date: 
   } catch (e) {
     return { error: (e as Error).message };
   }
+}
+
+// ---------- Scanner: save scans through the server --------------------------
+
+export type ScanSaveResult = "ok" | "auth" | "retry" | { reject: string };
+
+const scanSchema = z.array(
+  z.discriminatedUnion("kind", [
+    z.object({ kind: z.literal("qr"), session: z.string().uuid(), token: z.string().min(1).max(64), at: z.string() }),
+    z.object({ kind: z.literal("manual"), session: z.string().uuid(), student: z.string().uuid(), at: z.string() }),
+  ]),
+).max(200);
+
+/**
+ * Saves scanner marks with the signed-in teacher's server session (the proxy
+ * keeps it fresh), instead of the browser's own token which can expire or be
+ * revoked mid-class. Only a real answer from the database rejects a mark;
+ * sign-in or server problems keep it queued on the phone for a retry.
+ */
+export async function saveScans(input: unknown): Promise<ScanSaveResult[]> {
+  const marks = scanSchema.safeParse(input);
+  if (!marks.success) return [];
+  const viewer = await getViewer();
+  if (!viewer || viewer.profile.role === "student") return marks.data.map(() => "auth" as const);
+  const { supabase } = viewer;
+
+  const out: ScanSaveResult[] = [];
+  for (const m of marks.data) {
+    const { data, error } =
+      m.kind === "qr"
+        ? await supabase.rpc("mark_attendance", { p_session: m.session, p_token: m.token, p_marked_at: m.at })
+        : await supabase.rpc("set_attendance_status", { p_session: m.session, p_student: m.student, p_status: "present", p_note: null });
+    if (error) {
+      if (/jwt|token|expired|not authenticated|401/i.test(`${error.code} ${error.message}`)) out.push("auth");
+      else if (error.code === "42501") out.push({ reject: "You can't take attendance for this class." });
+      else if (/fetch|network|timeout|5\d\d|connection/i.test(`${error.code} ${error.message}`)) out.push("retry");
+      else out.push({ reject: error.message });
+      continue;
+    }
+    const result = (data as { result?: string } | null)?.result;
+    if (m.kind === "qr" && result && !["marked", "already"].includes(result)) out.push({ reject: result });
+    else out.push("ok");
+  }
+  if (out.some((r) => r === "ok")) {
+    revalidatePath(`/dashboard/sessions/${marks.data[0]!.session}`);
+    invalidatePublic("attendance");
+  }
+  return out;
 }
