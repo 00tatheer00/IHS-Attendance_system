@@ -3,8 +3,8 @@ import { randomUUID } from "node:crypto";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { createAdminClient, createClient } from "@/lib/supabase/server";
-import { STUDENT_SESSION_COOKIE, getViewer } from "@/lib/auth";
+import { createAdminClient, createClient, createStatelessClient } from "@/lib/supabase/server";
+import { STUDENT_SESSION_COOKIE } from "@/lib/auth";
 import { studentEmail } from "@/config/institute";
 import { sendStudentLogins } from "@/lib/email/login";
 
@@ -43,26 +43,26 @@ export async function signIn(_: FormState, formData: FormData): Promise<FormStat
     return { error: "This account has no profile. Ask your teacher to set it up." };
   }
   if (profile.role === "student") {
-    const sessionId = randomUUID();
-    const admin = createAdminClient();
-    const { error: sessErr } = await admin
-      .from("profiles")
-      .update({ active_session_id: sessionId })
-      .eq("id", data.user.id);
-    if (!sessErr) {
-      const store = await cookies();
-      store.set(STUDENT_SESSION_COOKIE, sessionId, {
-        httpOnly: true,
-        sameSite: "lax",
-        secure: process.env.NODE_ENV === "production",
-        path: "/",
-        maxAge: 60 * 60 * 24 * 365,
-      });
-      await supabase.auth.signOut({ scope: "others" }).catch(() => {});
-    }
+    await startStudentSession(supabase, data.user.id);
     redirect(profile.must_change_password ? "/portal/password" : "/portal");
   }
   redirect("/dashboard");
+}
+
+/** Marks this device as the student's only signed-in device (others are signed out). */
+async function startStudentSession(supabase: Awaited<ReturnType<typeof createClient>>, userId: string) {
+  const sessionId = randomUUID();
+  const { error: sessErr } = await createAdminClient().from("profiles").update({ active_session_id: sessionId }).eq("id", userId);
+  if (sessErr) return;
+  const store = await cookies();
+  store.set(STUDENT_SESSION_COOKIE, sessionId, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    maxAge: 60 * 60 * 24 * 365,
+  });
+  await supabase.auth.signOut({ scope: "others" }).catch(() => {});
 }
 
 export async function signOut() {
@@ -74,24 +74,48 @@ export async function signOut() {
 
 const passwordSchema = z
   .object({
+    email: z.string().trim().toLowerCase().email("Enter your email"),
+    current: z.string().min(1, "Enter your current password (the one from your email)"),
     password: z.string().min(8, "Use at least 8 characters"),
     confirm: z.string(),
   })
-  .refine((v) => v.password === v.confirm, { message: "Passwords do not match", path: ["confirm"] });
+  .refine((v) => v.password === v.confirm, { message: "Passwords do not match", path: ["confirm"] })
+  .refine((v) => v.password !== v.current, { message: "Choose a new password, different from the current one", path: ["password"] });
 
-export async function changePassword(_: FormState, formData: FormData): Promise<FormState> {
+export type PasswordState = { error?: string; field?: string; ok?: boolean } | undefined;
+
+/**
+ * Change password by proving the current one (e.g. the temporary password from
+ * the email). Doesn't depend on the browser's sign-in session at all — which
+ * may have expired or been replaced — so "Auth session missing" / "sign-in has
+ * expired" can't happen. Afterwards this device is signed in fresh.
+ */
+export async function changePassword(_: PasswordState, formData: FormData): Promise<PasswordState> {
   const parsed = passwordSchema.safeParse(Object.fromEntries(formData));
-  if (!parsed.success) return { error: parsed.error.issues[0]?.message };
-  // Identify the user from their session (the profile read is checked by the
-  // database), then change the password with the admin API. This doesn't depend
-  // on the browser's refresh token, which may have been rotated or revoked —
-  // the cause of "Auth session missing" on the first-login password page.
-  const viewer = await getViewer();
-  if (!viewer) return { error: "Your sign-in has expired. Please sign in again with the password from your email." };
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+    return { error: issue?.message, field: issue?.path[0]?.toString() };
+  }
+  const { email, current, password } = parsed.data;
+
+  // 1. Check the current password (a throwaway client: no cookies touched)
+  const check = createStatelessClient();
+  const { data: who, error: badLogin } = await check.auth.signInWithPassword({ email, password: current });
+  if (badLogin || !who.user) return { error: "Your current password is not correct. Use the password from your email.", field: "current" };
+  const userId = who.user.id;
+
+  // 2. Set the new password
   const admin = createAdminClient();
-  const { error } = await admin.auth.admin.updateUserById(viewer.userId, { password: parsed.data.password });
+  const { error } = await admin.auth.admin.updateUserById(userId, { password });
   if (error) return { error: error.message };
-  await admin.from("profiles").update({ must_change_password: false }).eq("id", viewer.userId);
+  await admin.from("profiles").update({ must_change_password: false }).eq("id", userId);
+
+  // 3. Sign this device in fresh with the new password
+  const supabase = await createClient();
+  const { error: signErr } = await supabase.auth.signInWithPassword({ email, password });
+  if (signErr) return { error: "Password changed. Please sign in with your new password." };
+  const { data: profile } = await admin.from("profiles").select("role").eq("id", userId).maybeSingle();
+  if (profile?.role === "student") await startStudentSession(supabase, userId);
   return { ok: true };
 }
 

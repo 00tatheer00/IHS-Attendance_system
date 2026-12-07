@@ -31,3 +31,10 @@ export function createAdminClient() {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 }
+
+/** Anon client with no cookies or stored session — e.g. to check a password without signing anyone in. */
+export function createStatelessClient() {
+  return createSupabaseClient(env.supabaseUrl(), env.supabaseAnonKey(), {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  });
+}
