@@ -162,6 +162,21 @@ await as(STU_USER, async () => {
 });
 console.log("✓ RLS: student reads only own data and cannot mark/edit attendance");
 
+// --- Double period: the course's teacher copies a finished class (same attendance) to a later time
+await as(ADMIN, async () => {
+  const copy = await one<{ id: string }>(`insert into public.sessions (offering_id, session_date, started_at, closed_at, status, topic)
+    select offering_id, session_date, started_at + interval '1 hour', started_at + interval '1 hour', 'closed', '2nd period'
+    from public.sessions where id = $1 returning id`, [ses!.id]);
+  await db.query(`insert into public.attendance (session_id, student_id, status, method, note, marked_at)
+    select $1, student_id, status, method, note, now() from public.attendance where session_id = $2`, [copy!.id, ses!.id]);
+  const n = await one<{ n: number }>(`select count(*)::int n from public.attendance where session_id = $1`, [copy!.id]);
+  assert.equal(n!.n, 4);
+});
+const st2 = await as(ADMIN, () => one<{ total: number; present: number }>(`select v.total::int, v.present::int from public.student_course_stats v
+  join public.students s on s.id = v.student_id where s.roll_no = 'CAR-F26-01'`));
+assert.deepEqual([st2!.total, st2!.present], [2, 2]);
+console.log("✓ double period: a class and its attendance can be duplicated and count twice");
+
 // --- Only the owner (first admin) can delete attendance; a second admin and the course's teacher can't
 const MGR = "00000000-0000-0000-0000-00000000000d";
 await db.exec(`insert into auth.users values ('${MGR}', 'manager@ihs');

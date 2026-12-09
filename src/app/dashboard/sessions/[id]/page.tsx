@@ -46,7 +46,7 @@ export default async function SessionPage({ params }: { params: Promise<{ id: st
             {session.topic ? ` · ${session.topic}` : ""}
           </p>
         </div>
-        <SessionActions sessionId={id} status={session.status} unmarked={unmarked} canDelete={await isOwner()} />
+        <SessionActions sessionId={id} status={session.status} unmarked={unmarked} canDelete={await isOwner()} sessionDate={session.session_date} startedAt={session.started_at} marked={present + absent + excused} />
       </div>
 
       <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4">

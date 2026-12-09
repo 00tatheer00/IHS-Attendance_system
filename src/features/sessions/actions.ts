@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { assertStaff, getViewer, isOwner } from "@/lib/auth";
 import { todayPK } from "@/lib/format";
+import { createAdminClient } from "@/lib/supabase/server";
 
 const startSchema = z.object({
   offering_id: z.string().uuid("Choose a course"),
@@ -221,4 +222,72 @@ export async function saveScans(input: unknown): Promise<ScanSaveResult[]> {
     invalidatePublic("attendance");
   }
   return out;
+}
+
+// ---------- Duplicate a class (double period) -------------------------------
+
+const duplicateSchema = z.object({
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Choose a date"),
+  time: z.string().regex(/^\d{2}:\d{2}$/, "Choose a start time"),
+});
+
+/**
+ * Double period: a finished class is copied as a second class at the given
+ * date/time (Pakistan time) with the same attendance, so it counts twice.
+ */
+export async function duplicateSession(sessionId: string, input: { date: string; time: string }): Promise<{ error?: string; id?: string }> {
+  const { supabase } = await assertStaff();
+  const p = duplicateSchema.safeParse(input);
+  if (!p.success) return { error: p.error.issues[0]?.message };
+
+  const { data: orig, error: oErr } = await supabase.from("sessions").select("offering_id, status, topic, started_at").eq("id", sessionId).maybeSingle();
+  if (oErr) return { error: oErr.message };
+  if (!orig) return { error: "Class not found." };
+  if (orig.status === "open") return { error: "Finish this class first, then duplicate it." };
+  if (orig.status === "cancelled") return { error: "A cancelled class can’t be duplicated." };
+
+  const startedAt = new Date(`${p.data.date}T${p.data.time}:00+05:00`);
+  if (Number.isNaN(startedAt.getTime())) return { error: "Invalid date or time." };
+  if (startedAt.getTime() > Date.now() + 60_000) return { error: "That time is in the future." };
+  if (Math.abs(startedAt.getTime() - Date.parse(orig.started_at as string)) < 60_000) return { error: "Pick a different time from the original class." };
+
+  // Not twice at the same time
+  const { count: clash } = await supabase
+    .from("sessions")
+    .select("id", { count: "exact", head: true })
+    .eq("offering_id", orig.offering_id)
+    .eq("started_at", startedAt.toISOString());
+  if (clash) return { error: "This course already has a class at that time." };
+
+  const { data: marks, error: mErr } = await supabase.from("attendance").select("student_id, status, method, note").eq("session_id", sessionId);
+  if (mErr) return { error: mErr.message };
+
+  const { data: created, error: cErr } = await supabase
+    .from("sessions")
+    .insert({
+      offering_id: orig.offering_id,
+      session_date: p.data.date,
+      started_at: startedAt.toISOString(),
+      closed_at: startedAt.toISOString(),
+      status: "closed",
+      topic: orig.topic ? `${orig.topic} (2nd period)` : "2nd period",
+    })
+    .select("id")
+    .single();
+  if (cErr || !created) return { error: cErr?.message ?? "Could not create the class." };
+
+  if (marks?.length) {
+    const { error: aErr } = await supabase.from("attendance").insert(
+      marks.map((m) => ({ session_id: created.id, student_id: m.student_id, status: m.status, method: m.method, note: m.note, marked_at: startedAt.toISOString() })),
+    );
+    if (aErr) {
+      // Undo the empty copy (teachers can't delete classes themselves)
+      await createAdminClient().from("sessions").delete().eq("id", created.id);
+      return { error: `Could not copy the attendance: ${aErr.message}` };
+    }
+  }
+
+  revalidatePath("/dashboard", "layout");
+  invalidatePublic();
+  return { id: created.id as string };
 }

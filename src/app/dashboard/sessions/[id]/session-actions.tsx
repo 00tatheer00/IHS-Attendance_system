@@ -1,7 +1,8 @@
 "use client";
-import { useTransition } from "react";
+import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { BanIcon, CheckCheckIcon, Loader2Icon, MoreHorizontalIcon, RotateCcwIcon, ScanLineIcon, Trash2Icon } from "lucide-react";
+import { BanIcon, CheckCheckIcon, CopyPlusIcon, Loader2Icon, MoreHorizontalIcon, RotateCcwIcon, ScanLineIcon, Trash2Icon } from "lucide-react";
+import { DuplicateDialog } from "./duplicate-dialog";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -20,7 +21,24 @@ import { LinkButton } from "@/components/common/link-button";
 import { cancelSession, closeSession, deleteSession, reopenSession } from "@/features/sessions/actions";
 import type { SessionStatus } from "@/lib/types";
 
-export function SessionActions({ sessionId, status, unmarked, canDelete = false }: { sessionId: string; status: SessionStatus; unmarked: number; canDelete?: boolean }) {
+export function SessionActions({
+  sessionId,
+  status,
+  unmarked,
+  canDelete = false,
+  sessionDate,
+  startedAt,
+  marked = 0,
+}: {
+  sessionId: string;
+  status: SessionStatus;
+  unmarked: number;
+  canDelete?: boolean;
+  sessionDate: string;
+  startedAt: string;
+  marked?: number;
+}) {
+  const [dupOpen, setDupOpen] = useState(false);
   const router = useRouter();
   const [pending, start] = useTransition();
   const run = (fn: () => Promise<{ error?: string; absent?: number }>, ok: (r: { absent?: number }) => string) =>
@@ -64,7 +82,12 @@ export function SessionActions({ sessionId, status, unmarked, canDelete = false 
         <DropdownMenuTrigger render={<Button variant="outline" size="icon" aria-label="More actions" />}>
           <MoreHorizontalIcon />
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-48">
+        <DropdownMenuContent align="end" className="w-56">
+          {status === "closed" && (
+            <DropdownMenuItem onClick={() => setDupOpen(true)}>
+              <CopyPlusIcon /> Duplicate (double period)
+            </DropdownMenuItem>
+          )}
           {status !== "open" && (
             <DropdownMenuItem onClick={() => run(() => reopenSession(sessionId), () => "Class reopened for scanning.")}>
               <RotateCcwIcon /> Reopen for scanning
@@ -90,6 +113,9 @@ export function SessionActions({ sessionId, status, unmarked, canDelete = false 
           )}
         </DropdownMenuContent>
       </DropdownMenu>
+      {status === "closed" && (
+        <DuplicateDialog open={dupOpen} onOpenChange={setDupOpen} sessionId={sessionId} sessionDate={sessionDate} startedAt={startedAt} marked={marked} />
+      )}
     </div>
   );
 }
