@@ -13,6 +13,7 @@ import { MonthCalendar } from "@/components/attendance/month-calendar";
 import { percentTone } from "@/components/attendance/status-badge";
 import { StudentAvatar } from "@/components/students/student-avatar";
 import { InstallPrompt } from "@/components/pwa/install-prompt";
+import { FollowAuthor } from "@/components/common/follow-author";
 import { deptTheme } from "@/lib/dept-theme";
 import { LiveRefresh } from "./live-refresh";
 import { cn } from "@/lib/utils";
@@ -183,6 +184,8 @@ export default async function PortalHome() {
           emptyText="Your attendance will appear here after your first class."
         />
       </section>
+
+      <FollowAuthor />
     </div>
   );
 }

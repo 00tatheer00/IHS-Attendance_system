@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { BrandMark } from "@/components/brand/brand";
 import { INSTITUTE } from "@/config/institute";
+import { FollowAuthor } from "@/components/common/follow-author";
 import { PublicTabs } from "./public-tabs";
 
 /**
@@ -25,7 +26,10 @@ export default function PublicLayout({ children }: { children: React.ReactNode }
           <PublicTabs variant="top" />
         </div>
       </header>
-      <main className="mx-auto w-full max-w-3xl px-4 pt-5 pb-28 md:pb-16">{children}</main>
+      <main className="mx-auto w-full max-w-3xl px-4 pt-5 pb-28 md:pb-16">
+        {children}
+        <FollowAuthor className="mt-6" />
+      </main>
       <PublicTabs variant="bottom" />
     </div>
   );
