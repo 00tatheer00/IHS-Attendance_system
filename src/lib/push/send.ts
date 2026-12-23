@@ -1,5 +1,5 @@
 import "server-only";
-import webpush from "web-push";
+import { sendNotification, setVapidDetails } from "web-push";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { AttendanceStatus } from "@/lib/types";
 import { nowInPK, TIMETABLE_SLOTS } from "@/config/timetable";
@@ -37,7 +37,7 @@ function ensureVapid() {
   const cfg = pushConfig();
   if (!cfg.ready) return false;
   if (!vapidReady) {
-    webpush.setVapidDetails(cfg.subject, cfg.publicKey, cfg.privateKey);
+    setVapidDetails(cfg.subject, cfg.publicKey, cfg.privateKey);
     vapidReady = true;
   }
   return true;
@@ -52,7 +52,7 @@ async function sendToSubscriptions(db: SupabaseClient, subs: SubRow[], payload: 
   await Promise.all(
     subs.map(async (sub) => {
       try {
-        await webpush.sendNotification(
+        await sendNotification(
           { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
           body,
           { TTL: 60 * 60 },

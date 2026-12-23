@@ -15,7 +15,7 @@ const nextConfig: NextConfig = {
     serverActions: { bodySizeLimit: "10mb" },
   },
   // Native/heavy server-only packages: load from node_modules at runtime instead of bundling.
-  serverExternalPackages: ["exceljs", "jspdf", "jspdf-autotable"],
+  serverExternalPackages: ["exceljs", "jspdf", "jspdf-autotable", "web-push"],
   async redirects() {
     return [{ source: "/favicon.ico", destination: "/icons/icon-192.png", permanent: true }];
   },
