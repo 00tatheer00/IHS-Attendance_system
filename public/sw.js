@@ -4,7 +4,7 @@
  * - Authenticated, API, and redirecting routes (/portal, /login, /dashboard, /scan, /d, /s):
  *   pass straight through to the browser so redirects never break on iOS/Safari/in-app browsers.
  */
-const VERSION = "v2";
+const VERSION = "v3";
 const STATIC = `static-${VERSION}`;
 const PAGES = `pages-${VERSION}`;
 const PRECACHE = ["/offline", "/icons/icon-192.png", "/ihs-logo.png"];
@@ -57,7 +57,7 @@ self.addEventListener("fetch", (event) => {
   }
 
   // Only handle public static-shell navigations offline; never intercept auth/portal/redirecting routes.
-  const isPublicPage = url.pathname === "/" || url.pathname === "/status" || url.pathname === "/offline";
+  const isPublicPage = url.pathname === "/status" || url.pathname === "/offline";
   if (request.mode === "navigate" && isPublicPage) {
     event.respondWith(
       fetch(request)

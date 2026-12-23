@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { ArrowRightIcon, ClipboardCheckIcon, ClipboardPenIcon, LogInIcon, SearchIcon, SparklesIcon } from "lucide-react";
+import { getViewer } from "@/lib/auth";
 import { BrandMark } from "@/components/brand/brand";
 import { getPublicDepartmentCards } from "@/lib/public";
 import { DepartmentCards } from "@/components/common/department-cards";
@@ -11,7 +13,19 @@ import { LoginForm } from "@/app/login/login-form";
 export const metadata: Metadata = { title: PUBLIC_PORTAL.enabled ? "Check your attendance" : "Student sign in" };
 
 export default async function PublicHome() {
-  if (!PUBLIC_PORTAL.enabled) return <StudentHome />;
+  if (!PUBLIC_PORTAL.enabled) {
+    const viewer = await getViewer();
+    if (viewer) {
+      redirect(
+        viewer.profile.role === "student"
+          ? viewer.profile.must_change_password
+            ? "/portal/password"
+            : "/portal"
+          : "/dashboard",
+      );
+    }
+    return <StudentHome />;
+  }
   const departments = await getPublicDepartmentCards();
   const total = departments.filter((d) => !d.locked).reduce((a, d) => a + d.count, 0);
 

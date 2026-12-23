@@ -26,13 +26,15 @@ export async function proxy(request: NextRequest) {
     },
   });
 
+  const path = request.nextUrl.pathname;
+  const hasAuthCookie = request.cookies.getAll().some((c) => /-auth-token(?:\.\d+)?$/.test(c.name) && Boolean(c.value));
+  if (path === "/" && !hasAuthCookie) return response;
+
   const { data, error } = await supabase.auth.getClaims();
   const signedIn = Boolean(data?.claims);
-  const path = request.nextUrl.pathname;
   const isProtected = path.startsWith("/dashboard") || path.startsWith("/portal") || path.startsWith("/scan");
 
   if (!signedIn && isProtected) {
-    const hasAuthCookie = request.cookies.getAll().some((c) => /-auth-token(?:\.\d+)?$/.test(c.name) && Boolean(c.value));
     const isPrefetch =
       request.headers.get("next-router-prefetch") === "1" || request.headers.get("purpose") === "prefetch";
 
@@ -53,5 +55,5 @@ export async function proxy(request: NextRequest) {
 export const config = {
   // Only routes that need a signed-in user. Public pages (/, /d/*, /s/*) skip
   // this entirely, so they never wait on Supabase Auth.
-  matcher: ["/dashboard/:path*", "/scan/:path*", "/portal/:path*", "/login", "/setup", "/api/:path*"],
+  matcher: ["/", "/dashboard/:path*", "/scan/:path*", "/portal/:path*", "/login", "/setup", "/api/:path*"],
 };
