@@ -51,25 +51,31 @@ export default async function SessionsPage({ searchParams }: { searchParams: Pro
       {open.length > 0 && (
         <div className="mb-5 space-y-2">
           {open.map((s) => (
-            <Link
+            <div
               key={s.id}
-              href={`/scan/${s.id}`}
-              className="flex items-center gap-3 rounded-xl border border-success/40 bg-success/8 p-4 transition-colors hover:bg-success/12"
+              className="flex flex-col gap-3 rounded-xl border border-success/40 bg-success/8 p-4 sm:flex-row sm:items-center"
             >
-              <span className="relative flex size-3">
-                <span className="absolute inline-flex size-full animate-ping rounded-full bg-success opacity-60" />
-                <span className="relative inline-flex size-3 rounded-full bg-success" />
-              </span>
-              <div className="min-w-0 flex-1">
-                <div className="font-medium">In progress: {label.get(s.offering_id)}</div>
-                <div className="text-sm text-muted-foreground">
-                  Started {fmtTime(s.started_at)} · {s.present} of {s.enrolled} marked present
+              <div className="flex min-w-0 flex-1 items-center gap-3">
+                <span className="relative flex size-3 shrink-0">
+                  <span className="absolute inline-flex size-full animate-ping rounded-full bg-success opacity-60" />
+                  <span className="relative inline-flex size-3 rounded-full bg-success" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="truncate font-medium">In progress: {label.get(s.offering_id)}</div>
+                  <div className="text-sm text-muted-foreground">
+                    Started {fmtTime(s.started_at)} · {s.present} of {s.enrolled} marked present
+                  </div>
                 </div>
               </div>
-              <span className="flex items-center gap-1 text-sm font-medium text-success">
-                <RadioIcon className="size-4" /> Resume scanning
-              </span>
-            </Link>
+              <div className="flex shrink-0 gap-2">
+                <LinkButton href={`/dashboard/sessions/${s.id}`} variant="outline" size="sm">
+                  Mark P / A
+                </LinkButton>
+                <LinkButton href={`/scan/${s.id}`} size="sm">
+                  <RadioIcon className="size-4" /> Resume scan
+                </LinkButton>
+              </div>
+            </div>
           ))}
         </div>
       )}

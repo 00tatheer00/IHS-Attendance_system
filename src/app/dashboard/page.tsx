@@ -2,10 +2,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { AlertTriangleIcon, BookOpenIcon, CalendarCheckIcon, ChevronRightIcon, UploadIcon, UsersIcon } from "lucide-react";
 import { requireStaff } from "@/lib/auth";
-import { getOfferings, getClassSizes } from "@/lib/queries";
+import { getOfferings, getOfferingSummaries, getClassSizes } from "@/lib/queries";
 import { getSessions } from "@/lib/sessions";
 import { resolvePeriod } from "@/lib/periods";
 import { fmtDay, fmtTime, pct, shortClassName } from "@/lib/format";
+import { deptTheme } from "@/lib/dept-theme";
 import { MIN_ATTENDANCE_PCT } from "@/config/institute";
 import { StatCard } from "@/components/common/stat-card";
 import { LinkButton } from "@/components/common/link-button";
@@ -25,8 +26,9 @@ export default async function DashboardHome() {
   const { supabase, profile } = await requireStaff();
   const week = resolvePeriod("week");
   const isAdmin = profile.role === "admin";
-  const [offerings, classSizes, sessions, { data: risk }, { data: batches }, { data: departments }] = await Promise.all([
-    getOfferings(supabase, { activeOnly: true }),
+  const [allOfferings, summaries, classSizes, sessions, { data: risk }, { data: batches }, { data: departments }] = await Promise.all([
+    getOfferings(supabase),
+    getOfferingSummaries(supabase),
     getClassSizes(supabase),
     getSessions(supabase, { from: week.from!, limit: 200 }),
     supabase
@@ -39,12 +41,25 @@ export default async function DashboardHome() {
     isAdmin ? supabase.from("batches").select("id, name, session_label").order("created_at", { ascending: false }) : { data: null },
     isAdmin ? supabase.from("departments").select("code, name, is_locked, has_sections").order("code") : { data: null },
   ]);
+  const offerings = allOfferings.filter((o) => o.is_active);
   const addStudent = isAdmin && batches?.length && departments?.length ? <AddStudentDialog big batches={batches} departments={departments} /> : null;
 
   const firstName = profile.full_name.split(" ")[0];
   const totalStudents = [...classSizes.values()].reduce((a, b) => a + b, 0);
-  const label = new Map(offerings.map((o) => [o.id, `${o.subject.code} · ${shortClassName(o.class)}`]));
+  const label = new Map(allOfferings.map((o) => [o.id, `${o.subject.code} · ${shortClassName(o.class)}`]));
   const held = sessions.filter((s) => s.status !== "cancelled");
+
+  const deptClassesMap = new Map<string, { code: string; name: string; count: number }>();
+  let totalClasses = 0;
+  for (const o of allOfferings) {
+    const count = summaries.get(o.id)?.sessions ?? 0;
+    totalClasses += count;
+    const dept = o.class.department;
+    const cur = deptClassesMap.get(dept.code) ?? { code: dept.code, name: dept.name, count: 0 };
+    cur.count += count;
+    deptClassesMap.set(dept.code, cur);
+  }
+  const deptClasses = [...deptClassesMap.values()].sort((a, b) => a.code.localeCompare(b.code));
   const weekRate = (() => {
     const done = held.filter((s) => s.status === "closed");
     const p = done.reduce((a, s) => a + s.present, 0);
@@ -94,18 +109,57 @@ export default async function DashboardHome() {
       </section>
 
       {open.map((s) => (
-        <Link key={s.id} href={`/scan/${s.id}`} className="lift mb-4 flex items-center gap-3 rounded-2xl border border-emerald-200 bg-linear-to-r from-emerald-50 to-white p-4">
-          <span className="relative flex size-3">
-            <span className="absolute inline-flex size-full animate-ping rounded-full bg-success opacity-60" />
-            <span className="relative inline-flex size-3 rounded-full bg-success" />
-          </span>
-          <div className="flex-1">
-            <div className="font-medium">Class in progress — {label.get(s.offering_id)}</div>
-            <div className="text-sm text-muted-foreground">{s.present} of {s.enrolled} present · started {fmtTime(s.started_at)}</div>
+        <div key={s.id} className="surface mb-4 flex flex-col gap-3 rounded-2xl border border-emerald-200 bg-linear-to-r from-emerald-50 to-white p-4 sm:flex-row sm:items-center">
+          <div className="flex min-w-0 flex-1 items-center gap-3">
+            <span className="relative flex size-3 shrink-0">
+              <span className="absolute inline-flex size-full animate-ping rounded-full bg-success opacity-60" />
+              <span className="relative inline-flex size-3 rounded-full bg-success" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <div className="truncate font-medium">Class in progress — {label.get(s.offering_id)}</div>
+              <div className="text-sm text-muted-foreground">{s.present} of {s.enrolled} present · started {fmtTime(s.started_at)}</div>
+            </div>
           </div>
-          <span className="text-sm font-medium text-success">Resume →</span>
-        </Link>
+          <div className="flex shrink-0 gap-2">
+            <LinkButton href={`/dashboard/sessions/${s.id}`} variant="outline" size="sm">
+              Mark P / A
+            </LinkButton>
+            <LinkButton href={`/scan/${s.id}`} size="sm">
+              Resume scan →
+            </LinkButton>
+          </div>
+        </div>
       ))}
+
+      <section className="mb-5 space-y-2.5">
+        <div className="flex items-center justify-between px-0.5">
+          <h2 className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">Classes overview</h2>
+          <Link href="/dashboard/sessions" className="text-xs font-medium text-brand hover:underline">All classes</Link>
+        </div>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+          <Link href="/dashboard/sessions" className="block">
+            <StatCard
+              label="Total classes"
+              value={totalClasses}
+              hint={`${held.length} this week`}
+              icon={<CalendarCheckIcon />}
+              tone="brand"
+            />
+          </Link>
+          {deptClasses.map((d) => {
+            const theme = deptTheme(d.code);
+            return (
+              <Link key={d.code} href="/dashboard/sessions" className={`surface lift block rounded-2xl p-4 ${theme.ring}`}>
+                <div className="flex items-center justify-between gap-2">
+                  <span className={`rounded-md px-2 py-0.5 font-mono text-[11px] font-semibold ${theme.soft}`}>{d.code}</span>
+                </div>
+                <div className="tabular mt-2 text-2xl font-bold tracking-tight">{d.count}</div>
+                <div className="mt-1 truncate text-xs text-muted-foreground">BS {d.name}</div>
+              </Link>
+            );
+          })}
+        </div>
+      </section>
 
       <StartSessionForm offerings={offerings.map((o) => ({ id: o.id, label: `${o.subject.code} — ${shortClassName(o.class)}` }))} />
 
