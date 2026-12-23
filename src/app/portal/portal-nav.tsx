@@ -2,7 +2,7 @@
 import { useTransition } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CalendarDaysIcon, ContactRoundIcon, HomeIcon, KeyRoundIcon, Loader2Icon, LogOutIcon } from "lucide-react";
+import { CalendarClockIcon, CalendarDaysIcon, ContactRoundIcon, HomeIcon, KeyRoundIcon, Loader2Icon, LogOutIcon } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { BrandMark } from "@/components/brand/brand";
 import { signOut } from "@/features/auth/actions";
@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 const NAV = [
   { href: "/portal", label: "Home", icon: HomeIcon },
   { href: "/portal/history", label: "History", icon: CalendarDaysIcon },
+  { href: "/portal/timetable", label: "Timetable", icon: CalendarClockIcon },
   { href: "/portal/card", label: "ID Card", icon: ContactRoundIcon },
 ];
 
@@ -73,7 +74,7 @@ export function PortalNav() {
   const pathname = usePathname();
   return (
     <nav className="glass fixed inset-x-0 bottom-0 z-30 border-t border-border/60 pb-safe pt-1.5">
-      <div className="mx-auto grid max-w-md grid-cols-3 px-2">
+      <div className="mx-auto grid max-w-md grid-cols-4 px-2">
         {NAV.map(({ href, label, icon: Icon }) => {
           const active = href === "/portal" ? pathname === href : pathname.startsWith(href);
           return (

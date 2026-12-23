@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CalendarCheck2Icon, CheckCircle2Icon, ChevronRightIcon, ContactRoundIcon, TriangleAlertIcon } from "lucide-react";
+import { CalendarCheck2Icon, CalendarClockIcon, CheckCircle2Icon, ChevronRightIcon, ContactRoundIcon, TriangleAlertIcon } from "lucide-react";
 import { getPortalStudent, canMiss, classesNeeded } from "@/lib/portal";
 import { getStudentAttendance } from "@/lib/student-attendance";
 import { toCardStudents } from "@/lib/students";
@@ -13,7 +13,9 @@ import { MonthCalendar } from "@/components/attendance/month-calendar";
 import { percentTone } from "@/components/attendance/status-badge";
 import { StudentAvatar } from "@/components/students/student-avatar";
 import { InstallPrompt } from "@/components/pwa/install-prompt";
+import { PushOptIn } from "@/components/pwa/push-opt-in";
 import { FollowAuthor } from "@/components/common/follow-author";
+import { nowInPK, timetableForStudent } from "@/config/timetable";
 import { deptTheme } from "@/lib/dept-theme";
 import { LiveRefresh } from "./live-refresh";
 import { cn } from "@/lib/utils";
@@ -36,6 +38,8 @@ export default async function PortalHome() {
   const days = new Map<string, AttendanceStatus[]>();
   for (const h of att.history) days.set(h.session.session_date, [...(days.get(h.session.session_date) ?? []), h.status]);
   const month = todayPK().slice(0, 7);
+  const { day: todayDay } = nowInPK();
+  const todayClasses = timetableForStudent(student.class.department.code, student.class.section).filter((s) => s.day === todayDay);
 
   return (
     <div className="space-y-5">
@@ -111,6 +115,22 @@ export default async function PortalHome() {
             <span className="block truncate text-xs text-muted-foreground">Every class</span>
           </span>
         </Link>
+        <Link href="/portal/timetable" prefetch={false} className="surface lift pressable col-span-2 flex items-center justify-between gap-3 rounded-2xl p-3.5">
+          <span className="flex min-w-0 items-center gap-3">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-linear-to-br from-amber-500 to-orange-500 text-white">
+              <CalendarClockIcon className="size-5" />
+            </span>
+            <span className="min-w-0">
+              <span className="block text-sm font-semibold">Class timetable</span>
+              <span className="block truncate text-xs text-muted-foreground">
+                {todayClasses.length
+                  ? `Today: ${todayClasses.map((c) => `${c.timeLabel} (${c.title})`).join(", ")}`
+                  : "Weekly schedule (Mon–Thu)"}
+              </span>
+            </span>
+          </span>
+          <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground" />
+        </Link>
       </div>
 
       {/* By subject */}
@@ -168,6 +188,7 @@ export default async function PortalHome() {
       )}
 
       <InstallPrompt />
+      <PushOptIn />
 
       <section>
         <div className="mb-2 flex items-center justify-between px-1">

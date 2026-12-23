@@ -6,6 +6,20 @@ import { z } from "zod";
 import { assertStaff, getViewer, isOwner } from "@/lib/auth";
 import { todayPK } from "@/lib/format";
 import { createAdminClient } from "@/lib/supabase/server";
+import { notifyClassStarted, notifyStudentsAttendance } from "@/lib/push/send";
+
+async function sessionCourseLabel(sessionId: string): Promise<string | undefined> {
+  const { data } = await createAdminClient()
+    .from("sessions")
+    .select("offering:course_offerings(subject:subjects(code), class:classes(section, department:departments(code)))")
+    .eq("id", sessionId)
+    .maybeSingle();
+  const o = (data as unknown as {
+    offering?: { subject: { code: string }; class: { section: string | null; department: { code: string } } };
+  } | null)?.offering;
+  if (!o) return undefined;
+  return `${o.subject.code} · ${o.class.department.code}${o.class.section ? `-${o.class.section}` : ""}`;
+}
 
 const startSchema = z.object({
   offering_id: z.string().uuid("Choose a course"),
@@ -28,6 +42,7 @@ export async function startSession(_: unknown, fd: FormData): Promise<{ error?: 
     .select("id")
     .single();
   if (error) return { error: error.message };
+  void notifyClassStarted(createAdminClient(), data.id as string, parsed.data.offering_id).catch(() => {});
   revalidatePath("/dashboard", "layout");
   invalidatePublic();
   redirect(`/scan/${data.id}`);
@@ -37,9 +52,25 @@ export async function closeSession(sessionId: string): Promise<{ error?: string;
   const { supabase } = await assertStaff();
   const { data, error } = await supabase.rpc("close_session", { p_session: sessionId });
   if (error) return { error: error.message };
+  const absent = data as number;
+  if (absent > 0) {
+    void (async () => {
+      const admin = createAdminClient();
+      const [courseLabel, { data: absentees }] = await Promise.all([
+        sessionCourseLabel(sessionId),
+        admin.from("attendance").select("student_id").eq("session_id", sessionId).eq("status", "absent").eq("method", "auto"),
+      ]);
+      if (absentees?.length) {
+        await notifyStudentsAttendance(
+          admin,
+          absentees.map((a) => ({ studentId: a.student_id as string, status: "absent" as const, courseLabel })),
+        );
+      }
+    })().catch(() => {});
+  }
   revalidatePath("/dashboard", "layout");
   invalidatePublic();
-  return { absent: data as number };
+  return { absent };
 }
 
 export async function reopenSession(sessionId: string): Promise<{ error?: string }> {
@@ -88,6 +119,10 @@ export async function setAttendance(input: z.infer<typeof statusSchema>): Promis
     p_note: p.data.note || null,
   });
   if (error) return { error: error.message };
+  void (async () => {
+    const courseLabel = await sessionCourseLabel(p.data.session);
+    await notifyStudentsAttendance(createAdminClient(), [{ studentId: p.data.student, status: p.data.status, courseLabel }]);
+  })().catch(() => {});
   revalidatePath(`/dashboard/sessions/${p.data.session}`);
   invalidatePublic("attendance");
   return {};
@@ -201,6 +236,7 @@ export async function saveScans(input: unknown): Promise<ScanSaveResult[]> {
   const { supabase } = viewer;
 
   const out: ScanSaveResult[] = [];
+  const presentIds: string[] = [];
   for (const m of marks.data) {
     const { data, error } =
       m.kind === "qr"
@@ -213,11 +249,24 @@ export async function saveScans(input: unknown): Promise<ScanSaveResult[]> {
       else out.push({ reject: error.message });
       continue;
     }
-    const result = (data as { result?: string } | null)?.result;
-    if (m.kind === "qr" && result && !["marked", "already"].includes(result)) out.push({ reject: result });
-    else out.push("ok");
+    const result = (data as { result?: string; student?: { id?: string } } | null);
+    if (m.kind === "qr" && result?.result && !["marked", "already"].includes(result.result)) out.push({ reject: result.result });
+    else {
+      out.push("ok");
+      const sid = m.kind === "manual" ? m.student : result?.student?.id;
+      if (sid && (m.kind === "manual" || result?.result === "marked")) presentIds.push(sid);
+    }
   }
   if (out.some((r) => r === "ok")) {
+    if (presentIds.length) {
+      void (async () => {
+        const courseLabel = await sessionCourseLabel(marks.data[0]!.session);
+        await notifyStudentsAttendance(
+          createAdminClient(),
+          presentIds.map((studentId) => ({ studentId, status: "present" as const, courseLabel })),
+        );
+      })().catch(() => {});
+    }
     revalidatePath(`/dashboard/sessions/${marks.data[0]!.session}`);
     invalidatePublic("attendance");
   }
