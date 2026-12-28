@@ -94,6 +94,16 @@ function StudentHome() {
           <LogInIcon className="size-4 text-primary" /> Student sign in
         </div>
         <LoginForm showFormLink={false} />
+        {formOpen && (
+          <div className="mt-4 border-t pt-4">
+            <Link
+              href="/form"
+              className="pressable bg-brand-gradient inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl text-[15px] font-semibold text-white shadow-lg shadow-indigo-500/25"
+            >
+              <ClipboardPenIcon className="size-4" /> Fill in the student form <ArrowRightIcon className="size-4" />
+            </Link>
+          </div>
+        )}
       </section>
 
       {formOpen && (
