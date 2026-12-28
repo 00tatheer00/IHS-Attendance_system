@@ -27,25 +27,29 @@ const startSchema = z.object({
   session_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
 });
 
-/** Start a class: creates an open session and goes straight to the scanner. */
+/** Start a class: creates an open session and goes to the scanner or P/A roster. */
 export async function startSession(_: unknown, fd: FormData): Promise<{ error?: string }> {
   const { supabase } = await assertStaff();
   const parsed = startSchema.safeParse(Object.fromEntries(fd));
   if (!parsed.success) return { error: parsed.error.issues[0]?.message };
+  const today = todayPK();
+  const sessionDate = parsed.data.session_date || today;
   const { data, error } = await supabase
     .from("sessions")
     .insert({
       offering_id: parsed.data.offering_id,
       topic: parsed.data.topic || null,
-      session_date: parsed.data.session_date || todayPK(),
+      session_date: sessionDate,
     })
     .select("id")
     .single();
   if (error) return { error: error.message };
-  void notifyClassStarted(createAdminClient(), data.id as string, parsed.data.offering_id).catch(() => {});
+  if (sessionDate >= today) {
+    void notifyClassStarted(createAdminClient(), data.id as string, parsed.data.offering_id).catch(() => {});
+  }
   revalidatePath("/dashboard", "layout");
   invalidatePublic();
-  redirect(`/scan/${data.id}`);
+  redirect(fd.get("after") === "roster" ? `/dashboard/sessions/${data.id}` : `/scan/${data.id}`);
 }
 
 export async function closeSession(sessionId: string): Promise<{ error?: string; absent?: number }> {
