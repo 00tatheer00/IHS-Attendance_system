@@ -175,8 +175,6 @@ export function PortalFeesBanner({
   const lowAttendance = overallPct !== null && overallPct < MIN_ATTENDANCE_PCT;
   const eligible = unpaidFees.length === 0 && !lowAttendance;
 
-  if (!fees.length && !lowAttendance) return null;
-
   return (
     <section
       className={cn(
@@ -209,7 +207,9 @@ export function PortalFeesBanner({
                 ? "Upload your paid fee slip photo (auto-compressed under 300 KB) to unlock your Roll No Slip."
                 : lowAttendance
                   ? `Minimum ${MIN_ATTENDANCE_PCT}% attendance is required to sit in the examination.`
-                  : "All semester & examination dues are cleared."}
+                  : fees.length === 0
+                    ? "No pending semester or examination dues right now."
+                    : "All semester & examination dues are cleared."}
             </p>
           </div>
         </div>

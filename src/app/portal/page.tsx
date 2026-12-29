@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CalendarCheck2Icon, CalendarClockIcon, CheckCircle2Icon, ChevronRightIcon, ContactRoundIcon, TriangleAlertIcon } from "lucide-react";
+import { CalendarCheck2Icon, CalendarClockIcon, CheckCircle2Icon, ChevronRightIcon, ContactRoundIcon, FileTextIcon, TriangleAlertIcon } from "lucide-react";
 import { getPortalStudent, canMiss, classesNeeded } from "@/lib/portal";
 import { getStudentAttendance } from "@/lib/student-attendance";
 import { toCardStudents } from "@/lib/students";
@@ -138,6 +138,18 @@ export default async function PortalHome() {
                   ? `Today: ${todayClasses.map((c) => `${c.timeLabel} (${c.title})`).join(", ")}`
                   : "Weekly schedule (Mon–Thu)"}
               </span>
+            </span>
+          </span>
+          <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground" />
+        </Link>
+        <Link href="/portal/roll-slip" prefetch={false} className="surface lift pressable col-span-2 flex items-center justify-between gap-3 rounded-2xl p-3.5">
+          <span className="flex min-w-0 items-center gap-3">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-linear-to-br from-emerald-500 to-teal-600 text-white">
+              <FileTextIcon className="size-5" />
+            </span>
+            <span className="min-w-0">
+              <span className="block text-sm font-semibold">Roll No Slip & Fees</span>
+              <span className="block truncate text-xs text-muted-foreground">Upload fee slip, check dues & print exam slip</span>
             </span>
           </span>
           <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground" />
