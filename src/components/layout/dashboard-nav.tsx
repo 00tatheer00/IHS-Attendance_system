@@ -111,7 +111,7 @@ export function DashboardSidebar({ name, isAdmin }: { name: string; isAdmin: boo
   return (
     <aside className="glass sticky top-0 hidden h-dvh w-64 shrink-0 flex-col gap-6 border-r border-border/60 px-3 py-4 lg:flex">
       <Brand className="px-2" />
-      <div className="flex-1 overflow-y-auto">
+      <div className="no-scrollbar flex-1 overflow-y-auto">
         <NavLinks isAdmin={isAdmin} />
       </div>
       <UserBlock name={name} isAdmin={isAdmin} />
@@ -178,7 +178,7 @@ export function DashboardMobileNav({ name, isAdmin }: { name: string; isAdmin: b
               <SheetHeader className="px-0">
                 <SheetTitle>Menu</SheetTitle>
               </SheetHeader>
-              <div className="overflow-y-auto">
+              <div className="no-scrollbar overflow-y-auto">
                 <NavLinks isAdmin={isAdmin} onNavigate={() => setMenuOpen(false)} />
               </div>
               <div className="mt-3">

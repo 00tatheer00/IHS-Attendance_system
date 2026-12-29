@@ -243,6 +243,13 @@
 
 /* ---------- Form & success motion ---------- */
 @layer utilities {
+  .no-scrollbar {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
   .animate-pulse-slow { animation: pulse-slow 2s ease-in-out infinite; }
   .anim-tick { display: inline-block; animation: tick 320ms cubic-bezier(.22,1.2,.36,1) both; }
   .anim-shake { animation: shake 420ms cubic-bezier(.36,.07,.19,.97) both; }
