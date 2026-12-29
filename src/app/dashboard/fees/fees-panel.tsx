@@ -55,6 +55,9 @@ export function FeesPanel({
   const [tab, setTab] = useState<"pending" | "dues" | "paid" | "all">("dues");
   const [q, setQ] = useState("");
   const [dept, setDept] = useState("");
+  const [section, setSection] = useState("");
+  const [feeType, setFeeType] = useState<"" | "semester" | "examination">("");
+  const [feeTitle, setFeeTitle] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
   const [clearing, startClear] = useTransition();
 
@@ -63,37 +66,52 @@ export function FeesPanel({
     if (state?.ok) toast.success(state.ok);
   }, [state]);
 
-  const stats = useMemo(() => {
-    let remaining = 0;
-    let collected = 0;
-    let pendingCount = 0;
-    const unpaidStudents = new Set<string>();
-    for (const f of fees) {
-      if (f.status === "paid") {
-        collected += f.amount;
-      } else {
-        remaining += f.amount;
-        unpaidStudents.add(f.student.id);
-        if (f.status === "pending") pendingCount += 1;
-      }
-    }
-    return { remaining, collected, pendingCount, unpaidStudents: unpaidStudents.size };
-  }, [fees]);
+  const feeTitles = useMemo(() => [...new Set(fees.map((f) => f.title))].sort(), [fees]);
 
-  const filtered = useMemo(() => {
+  const scoped = useMemo(() => {
     const query = q.trim().toLowerCase();
     return fees.filter((f) => {
-      if (tab === "pending" && f.status !== "pending") return false;
-      if (tab === "dues" && f.status === "paid") return false;
-      if (tab === "paid" && f.status !== "paid") return false;
       if (dept && f.student.class.department.code !== dept) return false;
+      if (section && f.student.class.section !== section) return false;
+      if (feeType && f.fee_type !== feeType) return false;
+      if (feeTitle && f.title !== feeTitle) return false;
       if (query) {
-        const hay = `${f.student.roll_no} ${f.student.full_name} ${f.title}`.toLowerCase();
+        const hay = `${f.student.roll_no} ${f.student.full_name} ${f.title} ${f.fee_type} ${f.student.class.department.code} ${f.student.class.department.name}`.toLowerCase();
         if (!hay.includes(query)) return false;
       }
       return true;
     });
-  }, [fees, tab, dept, q]);
+  }, [fees, dept, section, feeType, feeTitle, q]);
+
+  const stats = useMemo(() => {
+    let remaining = 0;
+    let collected = 0;
+    let pendingCount = 0;
+    let duesCount = 0;
+    let paidCount = 0;
+    const unpaidStudents = new Set<string>();
+    for (const f of scoped) {
+      if (f.status === "paid") {
+        collected += f.amount;
+        paidCount += 1;
+      } else {
+        remaining += f.amount;
+        duesCount += 1;
+        unpaidStudents.add(f.student.id);
+        if (f.status === "pending") pendingCount += 1;
+      }
+    }
+    return { remaining, collected, pendingCount, duesCount, paidCount, unpaidStudents: unpaidStudents.size };
+  }, [scoped]);
+
+  const filtered = useMemo(() => {
+    return scoped.filter((f) => {
+      if (tab === "pending" && f.status !== "pending") return false;
+      if (tab === "dues" && f.status === "paid") return false;
+      if (tab === "paid" && f.status !== "paid") return false;
+      return true;
+    });
+  }, [scoped, tab]);
 
   async function onApprove(id: string) {
     setBusyId(id);
@@ -216,10 +234,10 @@ export function FeesPanel({
           <div className="flex flex-wrap gap-1.5">
             {(
               [
-                ["dues", `Remaining Dues (${fees.filter((f) => f.status !== "paid").length})`],
+                ["dues", `Remaining Dues (${stats.duesCount})`],
                 ["pending", `Pending Slips (${stats.pendingCount})`],
-                ["paid", `Paid (${fees.filter((f) => f.status === "paid").length})`],
-                ["all", `All (${fees.length})`],
+                ["paid", `Paid (${stats.paidCount})`],
+                ["all", `All (${scoped.length})`],
               ] as const
             ).map(([k, label]) => (
               <button
@@ -236,15 +254,31 @@ export function FeesPanel({
             ))}
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <NativeSelect value={dept} onChange={(e) => setDept(e.target.value)} className="h-9 w-36 text-xs">
-              <option value="">All depts</option>
-              {departments.map((d) => (
-                <option key={d.id} value={d.code}>{d.code}</option>
+            <NativeSelect value={feeType} onChange={(e) => setFeeType(e.target.value as "" | "semester" | "examination")} className="h-9 w-36 text-xs">
+              <option value="">All fee types</option>
+              <option value="semester">Semester Fee</option>
+              <option value="examination">Examination Fee</option>
+            </NativeSelect>
+            <NativeSelect value={feeTitle} onChange={(e) => setFeeTitle(e.target.value)} className="h-9 w-44 text-xs">
+              <option value="">All fee titles</option>
+              {feeTitles.map((t) => (
+                <option key={t} value={t}>{t}</option>
               ))}
+            </NativeSelect>
+            <NativeSelect value={dept} onChange={(e) => setDept(e.target.value)} className="h-9 w-40 text-xs">
+              <option value="">All departments</option>
+              {departments.map((d) => (
+                <option key={d.id} value={d.code}>{d.code} · {d.name}</option>
+              ))}
+            </NativeSelect>
+            <NativeSelect value={section} onChange={(e) => setSection(e.target.value)} className="h-9 w-32 text-xs">
+              <option value="">All sections</option>
+              <option value="A">Section A</option>
+              <option value="B">Section B</option>
             </NativeSelect>
             <div className="relative">
               <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
-              <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search roll or name…" className="h-9 w-48 pl-8 text-xs" />
+              <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search roll, name, fee…" className="h-9 w-48 pl-8 text-xs" />
             </div>
           </div>
         </div>
