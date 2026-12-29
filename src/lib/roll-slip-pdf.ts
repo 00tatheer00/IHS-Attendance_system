@@ -17,6 +17,7 @@ export interface RollSlipStudent {
   batch: string;
   qr_token: string;
   attendancePct: number;
+  feesCleared?: boolean;
   photoDataUrl?: string | null;
 }
 
@@ -147,16 +148,27 @@ export async function generateRollSlipsPdf(input: RollSlipDocumentInput): Promis
     doc.text("Scan at Hall", 185, 77, { align: "center" });
 
     // Clearance badge
-    doc.setFillColor(236, 253, 245);
-    doc.setDrawColor(16, 185, 129);
-    doc.roundedRect(150, 81, 46, 17, 2, 2, "FD");
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(8);
-    doc.setTextColor(4, 120, 87);
-    doc.text("ELIGIBLE & CLEARED", 173, 87.5, { align: "center" });
+    const isCleared = student.feesCleared !== false && student.attendancePct >= 75;
+    if (isCleared) {
+      doc.setFillColor(236, 253, 245);
+      doc.setDrawColor(16, 185, 129);
+      doc.roundedRect(150, 81, 46, 17, 2, 2, "FD");
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(8);
+      doc.setTextColor(4, 120, 87);
+      doc.text("ELIGIBLE & CLEARED", 173, 87.5, { align: "center" });
+    } else {
+      doc.setFillColor(254, 242, 242);
+      doc.setDrawColor(239, 68, 68);
+      doc.roundedRect(150, 81, 46, 17, 2, 2, "FD");
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(8);
+      doc.setTextColor(185, 28, 28);
+      doc.text("ADMIN PROVISIONAL", 173, 87.5, { align: "center" });
+    }
     doc.setFont("helvetica", "normal");
     doc.setFontSize(7.5);
-    doc.text(`Fees: Paid · Att: ${student.attendancePct}%`, 173, 93.5, { align: "center" });
+    doc.text(`Fees: ${student.feesCleared === false ? "Due" : "Paid"} · Att: ${student.attendancePct}%`, 173, 93.5, { align: "center" });
 
     // Schedule / Subjects Table
     autoTable(doc, {

@@ -1,6 +1,17 @@
 "use client";
 import { useActionState, useEffect, useMemo, useState } from "react";
-import { CalendarPlusIcon, CheckCircle2Icon, FileDownIcon, Loader2Icon, PlusIcon, ShieldAlertIcon, Trash2Icon } from "lucide-react";
+import {
+  ArrowLeftIcon,
+  ArrowUpRightIcon,
+  CalendarPlusIcon,
+  CheckCircle2Icon,
+  FileDownIcon,
+  Loader2Icon,
+  PlusIcon,
+  SearchIcon,
+  ShieldAlertIcon,
+  Trash2Icon,
+} from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -8,6 +19,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { NativeSelect } from "@/components/common/native-select";
 import { addExamScheduleItem, createExamSchedule, deleteExamSchedule, deleteExamScheduleItem } from "@/features/fees/actions";
+import { deptTheme } from "@/lib/dept-theme";
 import { fmtDate } from "@/lib/format";
 import { MIN_ATTENDANCE_PCT } from "@/config/institute";
 import { cn } from "@/lib/utils";
@@ -52,8 +64,10 @@ export function RollSlipsPanel({
 }) {
   const [schedState, schedAction, creating] = useActionState(createExamSchedule, undefined);
   const [itemState, itemAction, addingItem] = useActionState(addExamScheduleItem, undefined);
-  const [deptId, setDeptId] = useState(departments[0]?.id ?? "");
-  const [batchId, setBatchId] = useState(batches[0]?.id ?? "");
+  const [deptId, setDeptId] = useState("");
+  const [batchId, setBatchId] = useState("");
+  const [section, setSection] = useState("");
+  const [q, setQ] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -65,11 +79,26 @@ export function RollSlipsPanel({
     if (itemState?.error) toast.error(itemState.error);
   }, [itemState]);
 
-  const classStudents = useMemo(
-    () => students.filter((s) => (!deptId || s.department_id === deptId) && (!batchId || s.batch_id === batchId)),
-    [students, deptId, batchId],
-  );
+  const deptCards = useMemo(() => {
+    return departments.map((d) => {
+      const list = students.filter((s) => s.department_id === d.id && (!batchId || s.batch_id === batchId));
+      const eligible = list.filter((s) => s.eligible).length;
+      return { ...d, total: list.length, eligible };
+    });
+  }, [departments, students, batchId]);
+
+  const classStudents = useMemo(() => {
+    const query = q.trim().toLowerCase();
+    return students.filter((s) => {
+      if (deptId && s.department_id !== deptId) return false;
+      if (batchId && s.batch_id !== batchId) return false;
+      if (section && s.section !== section) return false;
+      if (query && !`${s.roll_no} ${s.full_name}`.toLowerCase().includes(query)) return false;
+      return true;
+    });
+  }, [students, deptId, batchId, section, q]);
   const eligibleCount = classStudents.filter((s) => s.eligible).length;
+  const showDeptCards = !deptId && !q.trim();
 
   return (
     <div className="space-y-6">
@@ -77,26 +106,49 @@ export function RollSlipsPanel({
       <div className="surface rounded-2xl p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="font-semibold">Print Roll No Slips (Eligible Students)</h2>
+            <h2 className="font-semibold">Roll No Slips & Eligibility</h2>
             <p className="text-sm text-muted-foreground">
-              Only students with all fees <b>Paid</b> and attendance <b>≥ {MIN_ATTENDANCE_PCT}%</b> are included.
+              Students need cleared fees & <b>≥ {MIN_ATTENDANCE_PCT}%</b> attendance. Admin can download any student’s slip directly.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            {deptId && (
+              <button
+                type="button"
+                onClick={() => {
+                  setDeptId("");
+                  setSection("");
+                }}
+                className="inline-flex h-9 items-center gap-1 rounded-xl border bg-background px-2.5 text-xs font-semibold hover:bg-muted"
+              >
+                <ArrowLeftIcon className="size-3.5" /> All Departments
+              </button>
+            )}
             <NativeSelect value={deptId} onChange={(e) => setDeptId(e.target.value)} className="h-9 w-40 text-xs">
               <option value="">All departments</option>
               {departments.map((d) => (
                 <option key={d.id} value={d.id}>{d.code} · {d.name}</option>
               ))}
             </NativeSelect>
-            <NativeSelect value={batchId} onChange={(e) => setBatchId(e.target.value)} className="h-9 w-36 text-xs">
+            <NativeSelect value={batchId} onChange={(e) => setBatchId(e.target.value)} className="h-9 w-32 text-xs">
               <option value="">All batches</option>
               {batches.map((b) => (
                 <option key={b.id} value={b.id}>{b.name}</option>
               ))}
             </NativeSelect>
+            {deptId && (
+              <NativeSelect value={section} onChange={(e) => setSection(e.target.value)} className="h-9 w-28 text-xs">
+                <option value="">All sections</option>
+                <option value="A">Section A</option>
+                <option value="B">Section B</option>
+              </NativeSelect>
+            )}
+            <div className="relative">
+              <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
+              <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search roll or name…" className="h-9 w-44 pl-8 text-xs" />
+            </div>
             <a
-              href={`/api/roll-slips/pdf?dept=${encodeURIComponent(deptId)}&batch=${encodeURIComponent(batchId)}`}
+              href={`/api/roll-slips/pdf?dept=${encodeURIComponent(deptId)}&batch=${encodeURIComponent(batchId)}&section=${encodeURIComponent(section)}`}
               target="_blank"
               rel="noreferrer"
               className={cn(
@@ -104,12 +156,45 @@ export function RollSlipsPanel({
                 eligibleCount === 0 && "pointer-events-none opacity-50",
               )}
             >
-              <FileDownIcon className="size-4" /> Print Eligible PDF ({eligibleCount})
+              <FileDownIcon className="size-4" /> Print Eligible ({eligibleCount})
             </a>
           </div>
         </div>
 
-        <div className="mt-4 max-h-80 divide-y overflow-y-auto rounded-2xl border">
+        {showDeptCards ? (
+          <div className="mt-4">
+            <p className="mb-3 text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+              Select a Department to Search & Download Slips
+            </p>
+            <div className="stagger grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {deptCards.map((d) => {
+                const t = deptTheme(d.code);
+                return (
+                  <button
+                    key={d.id}
+                    type="button"
+                    onClick={() => setDeptId(d.id)}
+                    className={cn("surface lift pressable group flex flex-col rounded-3xl p-4 text-left", t.ring)}
+                  >
+                    <div className="flex w-full items-start justify-between">
+                      <div className={cn("flex size-11 items-center justify-center rounded-2xl font-mono text-xs font-bold text-white shadow-md shadow-black/10", t.solid)}>
+                        {d.code}
+                      </div>
+                      <span className="flex size-7 items-center justify-center rounded-full bg-muted text-muted-foreground transition-colors group-hover:bg-foreground group-hover:text-background">
+                        <ArrowUpRightIcon className="size-3.5" />
+                      </span>
+                    </div>
+                    <div className="mt-3 font-semibold leading-snug">{d.name}</div>
+                    <div className="mt-1 text-xs text-muted-foreground">
+                      {d.eligible} of {d.total} eligible
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ) : (
+        <div className="mt-4 max-h-96 divide-y overflow-y-auto rounded-2xl border">
           {classStudents.length === 0 ? (
             <div className="p-6 text-center text-sm text-muted-foreground">No active students in this filter.</div>
           ) : (
@@ -122,7 +207,7 @@ export function RollSlipsPanel({
                     ({s.dept_code}{s.section ? `-${s.section}` : ""})
                   </span>
                 </div>
-                <div className="flex items-center gap-2 text-xs">
+                <div className="flex flex-wrap items-center gap-2 text-xs">
                   <span>Att: {s.attendancePct === null ? "—" : `${s.attendancePct}%`}</span>
                   {s.eligible ? (
                     <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 font-semibold text-emerald-800">
@@ -134,11 +219,20 @@ export function RollSlipsPanel({
                       {s.unpaidCount > 0 ? `${s.unpaidCount} Unpaid Fee` : `Att < ${MIN_ATTENDANCE_PCT}%`}
                     </span>
                   )}
+                  <a
+                    href={`/api/roll-slips/pdf?student=${s.id}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex h-7 items-center gap-1 rounded-lg border bg-background px-2.5 text-xs font-semibold hover:bg-muted"
+                  >
+                    <FileDownIcon className="size-3.5" /> Download Slip
+                  </a>
                 </div>
               </div>
             ))
           )}
         </div>
+        )}
       </div>
 
       {/* Create Exam Schedule */}

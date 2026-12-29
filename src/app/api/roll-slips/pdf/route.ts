@@ -47,6 +47,8 @@ export async function GET(req: NextRequest) {
   const admin = createAdminClient();
   const p = req.nextUrl.searchParams;
   const scheduleId = p.get("schedule");
+  const singleStudentId = p.get("student");
+  const includeAll = p.get("includeAll") === "1";
 
   let students: StudentDbRow[] = [];
   if (viewer.profile.role === "student") {
@@ -59,24 +61,35 @@ export async function GET(req: NextRequest) {
     if (!data) return NextResponse.json({ error: "Student not found" }, { status: 404 });
     students = [data as unknown as StudentDbRow];
   } else if (viewer.profile.role === "admin") {
-    const deptId = p.get("dept");
-    const batchId = p.get("batch");
-    const section = p.get("section");
-    let cq = admin.from("classes").select("id");
-    if (deptId) cq = cq.eq("department_id", deptId);
-    if (batchId) cq = cq.eq("batch_id", batchId);
-    if (section) cq = cq.eq("section", section);
-    const { data: classes } = await cq;
-    const classIds = (classes ?? []).map((c) => c.id as string);
-    if (!classIds.length) return NextResponse.json({ error: "No matching classes" }, { status: 404 });
+    if (singleStudentId) {
+      const { data } = await admin
+        .from("students")
+        .select("id, roll_no, full_name, father_name, cnic, qr_token, photo_path, class_id, class:classes(department_id, batch_id, section, department:departments(code, name), batch:batches(name))")
+        .eq("id", singleStudentId)
+        .eq("status", "active")
+        .maybeSingle();
+      if (!data) return NextResponse.json({ error: "Student not found" }, { status: 404 });
+      students = [data as unknown as StudentDbRow];
+    } else {
+      const deptId = p.get("dept");
+      const batchId = p.get("batch");
+      const section = p.get("section");
+      let cq = admin.from("classes").select("id");
+      if (deptId) cq = cq.eq("department_id", deptId);
+      if (batchId) cq = cq.eq("batch_id", batchId);
+      if (section) cq = cq.eq("section", section);
+      const { data: classes } = await cq;
+      const classIds = (classes ?? []).map((c) => c.id as string);
+      if (!classIds.length) return NextResponse.json({ error: "No matching classes" }, { status: 404 });
 
-    const { data } = await admin
-      .from("students")
-      .select("id, roll_no, full_name, father_name, cnic, qr_token, photo_path, class_id, class:classes(department_id, batch_id, section, department:departments(code, name), batch:batches(name))")
-      .eq("status", "active")
-      .in("class_id", classIds)
-      .order("roll_no");
-    students = (data ?? []) as unknown as StudentDbRow[];
+      const { data } = await admin
+        .from("students")
+        .select("id, roll_no, full_name, father_name, cnic, qr_token, photo_path, class_id, class:classes(department_id, batch_id, section, department:departments(code, name), batch:batches(name))")
+        .eq("status", "active")
+        .in("class_id", classIds)
+        .order("roll_no");
+      students = (data ?? []) as unknown as StudentDbRow[];
+    }
   } else {
     return NextResponse.json({ error: "Only administrators or students can download roll slips." }, { status: 403 });
   }
@@ -108,7 +121,8 @@ export async function GET(req: NextRequest) {
     return Math.round((a.present / a.counted) * 100);
   };
 
-  const eligible = students.filter((s) => !unpaidSet.has(s.id) && pctOf(s.id) >= MIN_ATTENDANCE_PCT);
+  const allowIneligible = viewer.profile.role === "admin" && (Boolean(singleStudentId) || includeAll);
+  const eligible = allowIneligible ? students : students.filter((s) => !unpaidSet.has(s.id) && pctOf(s.id) >= MIN_ATTENDANCE_PCT);
   if (!eligible.length) {
     return NextResponse.json(
       { error: `No eligible students (requires all fees Paid and attendance >= ${MIN_ATTENDANCE_PCT}%).` },
@@ -171,6 +185,7 @@ export async function GET(req: NextRequest) {
         batch: s.class.batch.name,
         qr_token: s.qr_token,
         attendancePct: pctOf(s.id),
+        feesCleared: !unpaidSet.has(s.id),
         photoDataUrl,
       },
       rows,
