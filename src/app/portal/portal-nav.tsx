@@ -2,7 +2,7 @@
 import { useTransition } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CalendarClockIcon, CalendarDaysIcon, ContactRoundIcon, HomeIcon, KeyRoundIcon, Loader2Icon, LogOutIcon } from "lucide-react";
+import { CalendarClockIcon, CalendarDaysIcon, ContactRoundIcon, FileTextIcon, HomeIcon, KeyRoundIcon, Loader2Icon, LogOutIcon } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { BrandMark } from "@/components/brand/brand";
 import { signOut } from "@/features/auth/actions";
@@ -56,6 +56,9 @@ export function PortalHeader({ name }: { name: string }) {
                 <DropdownMenuLabel className="truncate text-foreground">{name}</DropdownMenuLabel>
               </DropdownMenuGroup>
               <DropdownMenuSeparator />
+              <DropdownMenuItem render={<Link href="/portal/roll-slip" />}>
+                <FileTextIcon /> Roll No Slip & Fees
+              </DropdownMenuItem>
               <DropdownMenuItem render={<Link href="/portal/password" />}>
                 <KeyRoundIcon /> Change password
               </DropdownMenuItem>

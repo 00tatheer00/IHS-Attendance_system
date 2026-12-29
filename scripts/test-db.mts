@@ -217,4 +217,12 @@ await db.query(`insert into public.email_log (email, kind, status) values ('a@b.
 await assert.rejects(db.query(`insert into public.email_log (email, kind, status) values ('a@b.c', 'spam', 'sent')`));
 console.log("✓ email_log: staff read only, written by the server");
 
+// --- fees & exam schedules: admin writes, student reads only own fees
+const plan = await as(ADMIN, () => one<{ id: string }>(`insert into public.fee_plans (title, fee_type, amount) values ('Fall 2026 Semester', 'semester', 25000) returning id`));
+await as(ADMIN, () => db.query(`insert into public.student_fees (student_id, fee_plan_id, title, fee_type, amount) select id, $1, 'Fall 2026 Semester', 'semester', 25000 from public.students`, [plan!.id]));
+assert.equal((await as(STU_USER, () => db.query(`select 1 from public.student_fees`))).rows.length, 1);
+assert.equal((await as(STU_USER, () => db.query(`update public.student_fees set status = 'paid' returning id`))).rows.length, 0);
+await as(T2, () => assert.rejects(db.query(`insert into public.fee_plans (title, fee_type, amount) values ('Hack', 'semester', 100)`)));
+console.log("✓ fees & roll slips: admin manages, student reads only own");
+
 console.log("\nAll database checks passed.");
