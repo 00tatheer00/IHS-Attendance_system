@@ -6,6 +6,7 @@ import { getStudentAttendance } from "@/lib/student-attendance";
 import { createAdminClient } from "@/lib/supabase/server";
 import { MIN_ATTENDANCE_PCT } from "@/config/institute";
 import { fmtDate } from "@/lib/format";
+import { cn } from "@/lib/utils";
 import { PortalFeesBanner, type StudentFeeItem } from "@/components/portal/fee-slip-card";
 
 export const metadata: Metadata = { title: "Roll No Slip" };
@@ -59,6 +60,42 @@ export default async function PortalRollSlipPage() {
       </div>
 
       <PortalFeesBanner fees={feeList} overallPct={att.overall} />
+
+      {/* Visual Roll No Slip Card Preview */}
+      <section className="surface relative overflow-hidden rounded-3xl border">
+        <div className="bg-hero px-5 py-3.5 text-white">
+          <div className="text-[11px] font-medium text-indigo-100/85">Institute of Health Sciences · University of Peshawar</div>
+          <div className="text-sm font-bold tracking-wide">EXAMINATION ROLL NUMBER SLIP</div>
+        </div>
+        <div className={cn("grid gap-3 p-4 text-xs sm:grid-cols-2", !eligible && "select-none opacity-65 blur-[1px]")}>
+          <div>
+            <span className="text-muted-foreground">Roll Number:</span>{" "}
+            <b className="font-mono text-sm text-foreground">{student.roll_no}</b>
+          </div>
+          <div>
+            <span className="text-muted-foreground">Student Name:</span>{" "}
+            <b className="text-foreground">{student.full_name}</b>
+          </div>
+          <div>
+            <span className="text-muted-foreground">Department:</span>{" "}
+            <b className="text-foreground">
+              BS {student.class.department.name}
+              {student.class.section ? ` (Sec ${student.class.section})` : ""}
+            </b>
+          </div>
+          <div>
+            <span className="text-muted-foreground">Batch:</span>{" "}
+            <b className="text-foreground">{student.class.batch.name}</b>
+          </div>
+        </div>
+        {!eligible && (
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 top-14 flex items-center justify-center bg-background/40 backdrop-blur-[1px]">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-600 px-3.5 py-1.5 text-xs font-bold text-white shadow-lg">
+              <LockIcon className="size-3.5" /> LOCKED UNTIL CLEARANCE
+            </span>
+          </div>
+        )}
+      </section>
 
       <section className="surface rounded-3xl p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">

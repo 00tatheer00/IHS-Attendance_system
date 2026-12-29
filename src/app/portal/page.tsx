@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CalendarCheck2Icon, CalendarClockIcon, CheckCircle2Icon, ChevronRightIcon, ContactRoundIcon, FileTextIcon, TriangleAlertIcon } from "lucide-react";
+import { CalendarCheck2Icon, CalendarClockIcon, CheckCircle2Icon, ChevronRightIcon, ContactRoundIcon, FileTextIcon, ReceiptIcon, TriangleAlertIcon } from "lucide-react";
 import { getPortalStudent, canMiss, classesNeeded } from "@/lib/portal";
 import { getStudentAttendance } from "@/lib/student-attendance";
 import { toCardStudents } from "@/lib/students";
@@ -29,7 +29,13 @@ function greeting() {
 
 export default async function PortalHome() {
   const { supabase, student, accessToken } = await getPortalStudent();
-  const [att, [card]] = await Promise.all([getStudentAttendance(supabase, student.id), toCardStudents(supabase, [student])]);
+  const [att, [card], { data: unpaidFees }] = await Promise.all([
+    getStudentAttendance(supabase, student.id),
+    toCardStudents(supabase, [student]),
+    supabase.from("student_fees").select("amount").eq("student_id", student.id).neq("status", "paid"),
+  ]);
+  const unpaidCount = unpaidFees?.length ?? 0;
+  const unpaidTotal = (unpaidFees ?? []).reduce((s, f) => s + Number(f.amount), 0);
   const counted = att.total.present + att.total.absent;
   const need = classesNeeded(att.total.present, counted, MIN_ATTENDANCE_PCT);
   const spare = canMiss(att.total.present, counted, MIN_ATTENDANCE_PCT);
@@ -93,6 +99,15 @@ export default async function PortalHome() {
           <Tile label="Absent" value={att.total.absent} className="text-rose-600" />
         </div>
         {att.total.excused > 0 && <p className="mt-2 text-xs text-muted-foreground">{att.total.excused} on approved leave (not counted)</p>}
+        {unpaidCount > 0 && (
+          <Link
+            href="/portal/roll-slip"
+            className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-rose-50 px-3 py-1 text-xs font-semibold text-rose-700 ring-1 ring-rose-200 transition-colors hover:bg-rose-100"
+          >
+            <ReceiptIcon className="size-3.5" />
+            {unpaidCount} fee{unpaidCount === 1 ? "" : "s"} due (Rs. {unpaidTotal.toLocaleString()}) · Tap to upload →
+          </Link>
+        )}
       </section>
 
       {/* Quick links */}

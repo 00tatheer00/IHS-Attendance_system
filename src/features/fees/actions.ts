@@ -109,6 +109,37 @@ export async function markFeePaid(feeId: string): Promise<{ error?: string }> {
   return {};
 }
 
+/** Admin: marks multiple selected fees as paid at once. */
+export async function markFeesPaidBulk(feeIds: string[]): Promise<{ error?: string; updated?: number }> {
+  const viewer = await assertAdmin();
+  const ids = [...new Set(feeIds)].filter(Boolean);
+  if (!ids.length) return { error: "Select at least one fee record." };
+  const admin = createAdminClient();
+  const now = new Date().toISOString();
+  const stamp = Date.now().toString().slice(-6);
+  let updated = 0;
+  for (let i = 0; i < ids.length; i++) {
+    const id = ids[i]!;
+    const receipt = `IHS-${stamp}-${String(i + 1).padStart(3, "0")}`;
+    const { error } = await admin
+      .from("student_fees")
+      .update({
+        status: "paid",
+        reject_reason: null,
+        receipt_no: receipt,
+        paid_at: now,
+        verified_by: viewer.userId,
+      })
+      .eq("id", id)
+      .neq("status", "paid");
+    if (!error) updated += 1;
+  }
+  revalidatePath("/dashboard/fees");
+  revalidatePath("/dashboard/roll-slips");
+  revalidatePath("/portal", "layout");
+  return { updated };
+}
+
 /** Admin: rejects a student's uploaded slip so they can re-upload. */
 export async function rejectFeeSlip(feeId: string, reason: string): Promise<{ error?: string }> {
   const viewer = await assertAdmin();

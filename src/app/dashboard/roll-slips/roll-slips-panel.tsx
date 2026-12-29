@@ -6,6 +6,7 @@ import {
   CalendarPlusIcon,
   CheckCircle2Icon,
   FileDownIcon,
+  FileSpreadsheetIcon,
   Loader2Icon,
   PlusIcon,
   SearchIcon,
@@ -14,6 +15,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -62,7 +64,15 @@ export function RollSlipsPanel({
   batches: { id: string; name: string }[];
   subjects: { id: string; code: string; name: string }[];
 }) {
-  const [schedState, schedAction, creating] = useActionState(createExamSchedule, undefined);
+  const [schedOpen, setSchedOpen] = useState(false);
+  const [schedState, schedAction, creating] = useActionState(
+    async (prev: { error?: string; ok?: string } | undefined, fd: FormData) => {
+      const res = await createExamSchedule(prev, fd);
+      if (res?.ok) setSchedOpen(false);
+      return res;
+    },
+    undefined,
+  );
   const [itemState, itemAction, addingItem] = useActionState(addExamScheduleItem, undefined);
   const [deptId, setDeptId] = useState("");
   const [batchId, setBatchId] = useState("");
@@ -100,8 +110,24 @@ export function RollSlipsPanel({
   const eligibleCount = classStudents.filter((s) => s.eligible).length;
   const showDeptCards = !deptId && !q.trim();
 
+  const selectedDeptCode = departments.find((d) => d.id === deptId)?.code ?? "";
+  const exportUrl = `/api/fees/export?dept=${encodeURIComponent(selectedDeptCode)}&section=${encodeURIComponent(section)}&status=all&q=${encodeURIComponent(q)}`;
+
   return (
     <div className="space-y-6">
+      {/* Top Action Bar */}
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <a
+          href={exportUrl}
+          className="pressable inline-flex h-9 items-center gap-1.5 rounded-xl border bg-background px-3.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-50"
+        >
+          <FileSpreadsheetIcon className="size-4" /> Export Excel
+        </a>
+        <Button type="button" size="sm" className="h-9 rounded-xl text-xs" onClick={() => setSchedOpen(true)}>
+          <CalendarPlusIcon className="size-4" /> New Datesheet
+        </Button>
+      </div>
+
       {/* Bulk Print Eligibility */}
       <div className="surface rounded-2xl p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -235,47 +261,51 @@ export function RollSlipsPanel({
         )}
       </div>
 
-      {/* Create Exam Schedule */}
-      <form action={schedAction} className="surface rounded-2xl p-5">
-        <h2 className="font-semibold">Create Exam Datesheet</h2>
-        <p className="mb-4 text-sm text-muted-foreground">Subjects, dates, timings and rooms shown on the Roll No Slip.</p>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-          <div className="space-y-1.5 lg:col-span-2">
-            <Label htmlFor="sched-title">Exam Title</Label>
-            <Input id="sched-title" name="title" placeholder="e.g. Semester 1 Final Examination" required />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="sched-session">Session</Label>
-            <Input id="sched-session" name="session_label" placeholder="Fall 2026" />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="sched-dept">Department</Label>
-            <NativeSelect id="sched-dept" name="department_id" required>
-              {departments.map((d) => (
-                <option key={d.id} value={d.id}>{d.code} · {d.name}</option>
-              ))}
-            </NativeSelect>
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="sched-batch">Batch</Label>
-            <NativeSelect id="sched-batch" name="batch_id" required>
-              {batches.map((b) => (
-                <option key={b.id} value={b.id}>{b.name}</option>
-              ))}
-            </NativeSelect>
-          </div>
-          <div className="space-y-1.5 lg:col-span-4">
-            <Label htmlFor="sched-inst">Instructions (optional)</Label>
-            <Textarea id="sched-inst" name="instructions" rows={2} placeholder="Leave blank to use default exam instructions." />
-          </div>
-          <div className="flex items-end">
-            <Button type="submit" disabled={creating} className="w-full">
-              {creating ? <Loader2Icon className="animate-spin" /> : <CalendarPlusIcon />}
-              Create Schedule
-            </Button>
-          </div>
-        </div>
-      </form>
+      {/* Create Exam Schedule Dialog */}
+      <Dialog open={schedOpen} onOpenChange={setSchedOpen}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Create Exam Datesheet</DialogTitle>
+          </DialogHeader>
+          <form action={schedAction} className="grid gap-3 pt-2 sm:grid-cols-2">
+            <div className="space-y-1.5 sm:col-span-2">
+              <Label htmlFor="sched-title">Exam Title</Label>
+              <Input id="sched-title" name="title" placeholder="e.g. Semester 1 Final Examination" required />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="sched-session">Session</Label>
+              <Input id="sched-session" name="session_label" placeholder="Fall 2026" />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="sched-dept">Department</Label>
+              <NativeSelect id="sched-dept" name="department_id" required>
+                {departments.map((d) => (
+                  <option key={d.id} value={d.id}>{d.code} · {d.name}</option>
+                ))}
+              </NativeSelect>
+            </div>
+            <div className="space-y-1.5 sm:col-span-2">
+              <Label htmlFor="sched-batch">Batch</Label>
+              <NativeSelect id="sched-batch" name="batch_id" required>
+                {batches.map((b) => (
+                  <option key={b.id} value={b.id}>{b.name}</option>
+                ))}
+              </NativeSelect>
+            </div>
+            <div className="space-y-1.5 sm:col-span-2">
+              <Label htmlFor="sched-inst">Instructions (optional)</Label>
+              <Textarea id="sched-inst" name="instructions" rows={2} placeholder="Leave blank to use default exam instructions." />
+            </div>
+            <div className="flex justify-end gap-2 pt-2 sm:col-span-2">
+              <Button type="button" variant="outline" onClick={() => setSchedOpen(false)}>Cancel</Button>
+              <Button type="submit" disabled={creating}>
+                {creating ? <Loader2Icon className="animate-spin" /> : <CalendarPlusIcon />}
+                Create Schedule
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       {/* Existing Schedules */}
       <div className="space-y-4">
