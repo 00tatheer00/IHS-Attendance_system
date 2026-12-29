@@ -76,8 +76,14 @@ export default async function PortalRollSlipPage() {
               <FileDownIcon className="size-4" /> Download / Print PDF
             </a>
           ) : (
-            <span className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-muted px-3.5 text-xs font-semibold text-muted-foreground">
-              <LockIcon className="size-3.5" /> Slip Locked
+            <span className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-rose-50 px-3.5 py-2 text-xs font-semibold text-rose-700 ring-1 ring-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:ring-rose-900">
+              <LockIcon className="size-3.5 shrink-0" />
+              Slip Locked —{" "}
+              {unpaidCount > 0 && lowAttendance
+                ? `Unpaid fees & Attendance below ${MIN_ATTENDANCE_PCT}%`
+                : unpaidCount > 0
+                  ? `Pay ${unpaidCount} remaining fee${unpaidCount === 1 ? "" : "s"}`
+                  : `Attendance below ${MIN_ATTENDANCE_PCT}%`}
             </span>
           )}
         </div>
