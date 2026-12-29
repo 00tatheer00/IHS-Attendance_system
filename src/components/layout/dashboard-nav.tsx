@@ -71,7 +71,7 @@ function NavLinks({ onNavigate, isAdmin }: { onNavigate?: () => void; isAdmin: b
         );
       })}
       <Link
-        href="/"
+        href="/dashboard/student-preview"
         onClick={onNavigate}
         className="pressable mt-2 flex h-10 items-center gap-3 rounded-xl border border-dashed px-3 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
       >
