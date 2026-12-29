@@ -18,7 +18,6 @@ import { FollowAuthor } from "@/components/common/follow-author";
 import { nowInPK, timetableForStudent } from "@/config/timetable";
 import { deptTheme } from "@/lib/dept-theme";
 import { LiveRefresh } from "./live-refresh";
-import { PortalFeesBanner, type StudentFeeItem } from "@/components/portal/fee-slip-card";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "My attendance" };
@@ -30,15 +29,7 @@ function greeting() {
 
 export default async function PortalHome() {
   const { supabase, student, accessToken } = await getPortalStudent();
-  const [att, [card], { data: fees }] = await Promise.all([
-    getStudentAttendance(supabase, student.id),
-    toCardStudents(supabase, [student]),
-    supabase
-      .from("student_fees")
-      .select("id, title, fee_type, amount, due_date, status, slip_path, reject_reason, receipt_no")
-      .eq("student_id", student.id)
-      .order("created_at", { ascending: false }),
-  ]);
+  const [att, [card]] = await Promise.all([getStudentAttendance(supabase, student.id), toCardStudents(supabase, [student])]);
   const counted = att.total.present + att.total.absent;
   const need = classesNeeded(att.total.present, counted, MIN_ATTENDANCE_PCT);
   const spare = canMiss(att.total.present, counted, MIN_ATTENDANCE_PCT);
@@ -53,8 +44,6 @@ export default async function PortalHome() {
   return (
     <div className="space-y-5">
       <LiveRefresh studentId={student.id} accessToken={accessToken} />
-
-      <PortalFeesBanner fees={(fees ?? []) as StudentFeeItem[]} overallPct={att.overall} />
 
       {/* Profile banner */}
       <section className={cn("relative overflow-hidden rounded-3xl px-5 pt-5 pb-20 text-white shadow-xl shadow-black/15", theme.hero)}>

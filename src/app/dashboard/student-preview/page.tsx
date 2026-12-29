@@ -24,7 +24,6 @@ import { PageHeader } from "@/components/common/page-header";
 import { ProgressRing } from "@/components/attendance/progress-ring";
 import { percentTone } from "@/components/attendance/status-badge";
 import { StudentAvatar } from "@/components/students/student-avatar";
-import { PortalFeesBanner, type StudentFeeItem } from "@/components/portal/fee-slip-card";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Student Portal Preview" };
@@ -57,14 +56,9 @@ export default async function StudentPreviewPage({ searchParams }: { searchParam
     );
   }
 
-  const [att, [card], { data: fees }] = await Promise.all([
+  const [att, [card]] = await Promise.all([
     getStudentAttendance(admin, student.id),
     toCardStudents(admin, [student]),
-    admin
-      .from("student_fees")
-      .select("id, title, fee_type, amount, due_date, status, slip_path, reject_reason, receipt_no")
-      .eq("student_id", student.id)
-      .order("created_at", { ascending: false }),
   ]);
 
   const counted = att.total.present + att.total.absent;
@@ -104,8 +98,6 @@ export default async function StudentPreviewPage({ searchParams }: { searchParam
           <EyeIcon className="size-4 shrink-0" />
           Demo previewing as <b className="font-mono">{student.roll_no}</b> ({student.full_name})
         </div>
-
-        <PortalFeesBanner fees={(fees ?? []) as StudentFeeItem[]} overallPct={att.overall} />
 
         {/* Profile banner */}
         <section className={cn("relative overflow-hidden rounded-3xl px-5 pt-5 pb-20 text-white shadow-xl shadow-black/15", theme.hero)}>

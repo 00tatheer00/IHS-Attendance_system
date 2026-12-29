@@ -2,7 +2,7 @@
 import { useTransition } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CalendarClockIcon, CalendarDaysIcon, ContactRoundIcon, FileTextIcon, HomeIcon, KeyRoundIcon, Loader2Icon, LogOutIcon } from "lucide-react";
+import { CalendarClockIcon, CalendarDaysIcon, ContactRoundIcon, FileTextIcon, HomeIcon, KeyRoundIcon, Loader2Icon, LogOutIcon, ReceiptIcon } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { BrandMark } from "@/components/brand/brand";
 import { signOut } from "@/features/auth/actions";
@@ -13,6 +13,7 @@ const NAV = [
   { href: "/portal", label: "Home", icon: HomeIcon },
   { href: "/portal/history", label: "History", icon: CalendarDaysIcon },
   { href: "/portal/timetable", label: "Timetable", icon: CalendarClockIcon },
+  { href: "/portal/roll-slip", label: "Fees", icon: ReceiptIcon },
   { href: "/portal/card", label: "ID Card", icon: ContactRoundIcon },
 ];
 
@@ -77,14 +78,14 @@ export function PortalNav() {
   const pathname = usePathname();
   return (
     <nav className="glass fixed inset-x-0 bottom-0 z-30 border-t border-border/60 pb-safe pt-1.5">
-      <div className="mx-auto grid max-w-md grid-cols-4 px-2">
+      <div className="mx-auto grid max-w-lg grid-cols-5 px-1">
         {NAV.map(({ href, label, icon: Icon }) => {
           const active = href === "/portal" ? pathname === href : pathname.startsWith(href);
           return (
             <Link key={href} href={href} prefetch={false} className="group flex flex-col items-center gap-0.5 py-1 active:scale-95">
               <span
                 className={cn(
-                  "flex h-8 w-16 items-center justify-center rounded-full transition-all duration-300",
+                  "flex h-8 w-12 items-center justify-center rounded-full transition-all duration-300 sm:w-14",
                   active ? "bg-indigo-100 text-indigo-700" : "text-muted-foreground",
                 )}
               >
