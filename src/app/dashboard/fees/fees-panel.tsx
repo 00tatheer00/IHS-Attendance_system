@@ -1,6 +1,8 @@
 "use client";
 import { useActionState, useEffect, useMemo, useState, useTransition } from "react";
 import {
+  ArrowLeftIcon,
+  ArrowUpRightIcon,
   CheckCircle2Icon,
   Loader2Icon,
   PlusIcon,
@@ -21,6 +23,7 @@ import {
   markFeePaid,
   rejectFeeSlip,
 } from "@/features/fees/actions";
+import { deptTheme } from "@/lib/dept-theme";
 import { fmtDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -149,6 +152,27 @@ export function FeesPanel({
     });
   }
 
+  const deptCards = useMemo(() => {
+    return departments.map((d) => {
+      let remaining = 0;
+      let pending = 0;
+      const unpaidStudents = new Set<string>();
+      for (const f of fees) {
+        if (f.student.class.department.code !== d.code) continue;
+        if (feeType && f.fee_type !== feeType) continue;
+        if (feeTitle && f.title !== feeTitle) continue;
+        if (f.status !== "paid") {
+          remaining += f.amount;
+          unpaidStudents.add(f.student.id);
+          if (f.status === "pending") pending += 1;
+        }
+      }
+      return { ...d, remaining, pending, unpaidCount: unpaidStudents.size };
+    });
+  }, [departments, fees, feeType, feeTitle]);
+
+  const showDepartmentCards = !dept && !q.trim() && tab !== "pending";
+
   return (
     <div className="space-y-6">
       {/* Summary cards */}
@@ -231,7 +255,19 @@ export function FeesPanel({
       {/* Filters & Table */}
       <div className="surface rounded-2xl">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b p-4">
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {dept && (
+              <button
+                type="button"
+                onClick={() => {
+                  setDept("");
+                  setSection("");
+                }}
+                className="inline-flex items-center gap-1 rounded-xl border bg-background px-2.5 py-1.5 text-xs font-semibold hover:bg-muted"
+              >
+                <ArrowLeftIcon className="size-3.5" /> All Departments
+              </button>
+            )}
             {(
               [
                 ["dues", `Remaining Dues (${stats.duesCount})`],
@@ -283,6 +319,49 @@ export function FeesPanel({
           </div>
         </div>
 
+        {showDepartmentCards ? (
+          <div className="p-4">
+            <p className="mb-3 text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+              Select a Department to View Students & Fees
+            </p>
+            <div className="stagger grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {deptCards.map((d) => {
+                const t = deptTheme(d.code);
+                return (
+                  <button
+                    key={d.id}
+                    type="button"
+                    onClick={() => setDept(d.code)}
+                    className={cn("surface lift pressable group relative flex flex-col rounded-3xl p-4 text-left", t.ring)}
+                  >
+                    <div className="flex w-full items-start justify-between">
+                      <div className={cn("flex size-11 items-center justify-center rounded-2xl font-mono text-xs font-bold text-white shadow-md shadow-black/10", t.solid)}>
+                        {d.code}
+                      </div>
+                      <span className="flex size-7 items-center justify-center rounded-full bg-muted text-muted-foreground transition-colors group-hover:bg-foreground group-hover:text-background">
+                        <ArrowUpRightIcon className="size-3.5" />
+                      </span>
+                    </div>
+                    <div className="mt-3 font-semibold leading-snug">{d.name}</div>
+                    <div className="mt-1 text-xs text-muted-foreground">
+                      {d.unpaidCount} student{d.unpaidCount === 1 ? "" : "s"} with dues
+                    </div>
+                    <div className="mt-3 flex flex-wrap items-center gap-1.5">
+                      <span className="rounded-full bg-rose-50 px-2.5 py-0.5 text-xs font-semibold text-rose-700">
+                        Rs. {d.remaining.toLocaleString()} due
+                      </span>
+                      {d.pending > 0 && (
+                        <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800">
+                          {d.pending} pending slip{d.pending === 1 ? "" : "s"}
+                        </span>
+                      )}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ) : (
         <div className="divide-y">
           {filtered.length === 0 ? (
             <div className="p-8 text-center text-sm text-muted-foreground">No matching fee records.</div>
@@ -348,6 +427,7 @@ export function FeesPanel({
             ))
           )}
         </div>
+        )}
       </div>
     </div>
   );
